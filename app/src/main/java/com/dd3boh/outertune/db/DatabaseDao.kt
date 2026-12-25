@@ -221,6 +221,25 @@ interface DatabaseDao : SongsDao, AlbumsDao, ArtistsDao, PlaylistsDao, QueueDao,
         nameless.forEach { insert(SongArtistMap(songId = it, artistId = artist.id, position = 0)) }
     }
 
+    /**
+     * The title and artists the listener typed for a song. [current] are the artists it has now: a
+     * name left as it was keeps its artist, page included. Null [names] leaves the artists alone.
+     */
+    @Transaction
+    fun editSong(songId: String, title: String, names: List<String>?, current: List<ArtistEntity>) {
+        songRow(songId)?.let { if (it.title != title) update(it.copy(title = title)) }
+        if (names.isNullOrEmpty()) return
+        val artists = names.map { name ->
+            current.firstOrNull { it.name == name }
+                ?: artistByName(name)?.takeIf { !it.isLocal }
+                ?: ArtistEntity(id = ArtistEntity.generateArtistId(), name = name).also(::insert)
+        }.distinctBy { it.id }
+        unlinkSongArtists(songId)
+        artists.forEachIndexed { index, artist ->
+            insert(SongArtistMap(songId = songId, artistId = artist.id, position = index))
+        }
+    }
+
     @Transaction
     fun insert(mediaMetadata: MediaMetadata, block: (SongEntity) -> SongEntity = { it }) {
         if (insert(mediaMetadata.toSongEntity().let(block)) == -1L) return

@@ -44,8 +44,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastSumBy
 import androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
@@ -74,7 +72,6 @@ import com.dd3boh.outertune.ui.dialog.AddToPlaylistDialog
 import com.dd3boh.outertune.ui.dialog.AddToQueueDialog
 import com.dd3boh.outertune.ui.dialog.ArtistDialog
 import com.dd3boh.outertune.ui.dialog.DetailsDialog
-import com.dd3boh.outertune.ui.dialog.TextFieldDialog
 import com.dd3boh.outertune.utils.ShareLinks
 import com.dd3boh.outertune.utils.joinByBullet
 import com.dd3boh.outertune.utils.makeTimeString
@@ -366,16 +363,13 @@ fun SongMenu(
      */
 
     if (showEditDialog) {
-        TextFieldDialog(
-            icon = { Icon(imageVector = Icons.Rounded.Edit, contentDescription = null) },
-            title = { Text(text = stringResource(R.string.edit_song)) },
+        EditSongDialog(
+            title = song.song.title,
+            artists = song.artists.map { it.name },
             onDismiss = { showEditDialog = false },
-            initialTextFieldValue = TextFieldValue(song.song.title, TextRange(song.song.title.length)),
-            onDone = { title ->
+            onSave = { title, artists ->
                 onDismiss()
-                database.query {
-                    update(song.song.copy(title = title))
-                }
+                database.transaction { editSong(song.id, title, artists, song.artists) }
             }
         )
     }

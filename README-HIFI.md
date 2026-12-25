@@ -2,6 +2,12 @@
 
 Lettore Android sperimentale per YouTube Music e file locali. Fork indipendente di [InterTune](https://github.com/ItzSkyeYT/InterTune), revisione iniziale 0f300ee97246383f465e38e246ee609bae010050, GPL-3.0-only. Nessuna affiliazione con YouTube, Pear, InterTune o Rate Your Music.
 
+## Versione 0.4.9
+
+Titolo e artista di un brano, modificabili.
+
+- **Titolo e artista:** nei tre puntini di un brano salvato, “Modifica” permette di cambiare il titolo e anche l’artista. Se gli artisti sono più di uno, scrivine uno per riga. La modifica resta sul telefono e vale per i prossimi ascolti inviati a Last.fm; quelli già inviati non cambiano.
+
 ## Versione 0.4.8
 
 Artista mancante, aggiunto a mano.
