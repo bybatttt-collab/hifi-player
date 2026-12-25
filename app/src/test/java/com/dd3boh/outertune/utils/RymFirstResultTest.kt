@@ -19,16 +19,15 @@ class RymFirstResultTest {
     private fun result(link: String, heading: String) =
         RymFirstResult.Candidate(link, heading, heading + "Rate Your Musichttps://rateyourmusic.com › release")
 
-    @Test fun opensTheOpaqueGoogleLinkOfTheResultNamingTheAlbum() {
-        val other = result("https://www.google.com/goto?url=CAESaaa", "Heinrich von Meissen: Frauenlob by Sequentia (Album)")
-        val edda = result("https://www.google.com/goto?url=CAESbbb", "Edda - Myths From Medieval Iceland by Sequentia (Album)")
-        assertEquals(edda.href, RymFirstResult.pick(listOf(other, edda), RymFirstResult.Wanted("EDDA: Myths from Medieval Iceland (Remastered)", true)))
-        assertNull(RymFirstResult.pick(listOf(other), RymFirstResult.Wanted("Edda", true)))
-        assertNull(RymFirstResult.pick(emptyList(), RymFirstResult.Wanted("Edda", true)))
+    @Test fun opensTheFirstRymResultWhateverItsName() {
+        val first = result("https://www.google.com/goto?url=CAESaaa", "Frauenlob by Sequentia (Album)")
+        val second = result("https://www.google.com/goto?url=CAESbbb", "Edda by Sequentia (Album)")
+        assertEquals(first.href, RymFirstResult.pick(listOf(first, second), RymFirstResult.Wanted(true)))
+        assertNull(RymFirstResult.pick(emptyList(), RymFirstResult.Wanted(true)))
     }
 
     @Test fun prefersADirectLinkAndRefusesOtherSites() {
-        val wanted = RymFirstResult.Wanted("Tri Repetae", true)
+        val wanted = RymFirstResult.Wanted(true)
         assertEquals(album, RymFirstResult.pick(listOf(result(album, "Tri Repetae by Autechre")), wanted))
         val elsewhere = RymFirstResult.Candidate("https://www.google.com/goto?url=CAESccc", "Tri Repetae", "Tri Repetae https://example.com")
         assertNull(RymFirstResult.pick(listOf(elsewhere, result("https://evil.example/goto?url=x", "Tri Repetae")), wanted))

@@ -2,6 +2,19 @@
 
 Lettore Android sperimentale per YouTube Music e file locali. Fork indipendente di [InterTune](https://github.com/ItzSkyeYT/InterTune), revisione iniziale 0f300ee97246383f465e38e246ee609bae010050, GPL-3.0-only. Nessuna affiliazione con YouTube, Pear, InterTune o Rate Your Music.
 
+## Versione 0.4.7
+
+Coda più comoda, retro di copertina e RYM diretto.
+
+- **Coda:** scorri un brano di lato per toglierlo; per qualche secondo puoi annullare. Serve la coda sbloccata.
+- **Ricerca:** toccando un brano suona solo quello, senza altri brani aggiunti. “Avvia radio” resta nel menu del brano.
+- **Fine della coda:** la musica si ferma quando finisce l’album o la coda. Per continuare con altri brani attiva “Carica automaticamente più canzoni” nelle impostazioni.
+- **Retro di copertina:** nella pagina di un album tocca la copertina per girarla e vedere brani, durate, anno e durata totale.
+- **RYM:** “Cerca album su RYM” e “Cerca brano su RYM” aprono direttamente il primo risultato dentro l’app. RYM può chiedere un controllo di sicurezza o non rispondere per qualche istante.
+- **Artisti mancanti:** corretti i brani senza artista, che non venivano inviati a Last.fm. Per quelli già salvati basta aprire l’album.
+- **Aspetto:** coda e pulsanti seguono la finitura hi-fi scelta. Linee CRT sulla copertina, facoltative e spente all’inizio.
+- **Mini-player:** corretto un caso in cui poteva restare tagliato dopo un trascinamento.
+
 ## Versione 0.4.5
 
 L’ordine degli album salvati si aggiorna anche quando YouTube Music termina la raccolta con una pagina vuota riconosciuta. Pagine intermedie vuote, errori e contenuti non decodificati restano incompleti e non autorizzano rimozioni.
@@ -28,7 +41,7 @@ Tema hi-fi carbone e ambra e nuovo Dark / Night, con campioni colore selezionabi
 
 Browser incorporato con sessione propria, navigazione, zoom e blocco degli annunci attivo per impostazione predefinita. Il filtro usa domini e selettori EasyList: non garantisce il blocco di ogni annuncio e non filtra gli stream YouTube. Licenza e attribuzioni in third_party/easylist.
 
-“Cerca su RYM” tenta il primo risultato pertinente e ripiega sulla ricerca visibile in caso di limiti del motore di ricerca. Nelle pagine album RYM: “Apri in HiFi” e “Salva in raccolta” usano il primo album trovato su YouTube Music. Se la ricerca album è vuota cercano su YouTube aggiungendo “full album”: apertura dei dettagli del video con riproduzione esplicita oppure salvataggio nella playlist “full album”. La playlist viene creata se manca; con scrittura account disattivata è locale. Le conferme di salvataggio scompaiono dopo circa 2,5 secondi. Gli errori restano visibili.
+“Cerca su RYM” apre il primo risultato RYM di Google, qualunque nome abbia; la ricerca resta visibile solo se non ci sono risultati, se Google chiede un intervento o dopo 12 secondi. Se RYM risponde vuoto l’app riprova una sola volta. Nelle pagine album RYM: “Apri in HiFi” e “Salva in raccolta” usano il primo album trovato su YouTube Music. Se la ricerca album è vuota cercano su YouTube aggiungendo “full album”: apertura dei dettagli del video con riproduzione esplicita oppure salvataggio nella playlist “full album”. La playlist viene creata se manca; con scrittura account disattivata è locale. Le conferme di salvataggio scompaiono dopo circa 2,5 secondi. Gli errori restano visibili.
 
 Nessuna password o sessione Chrome importata. L’utente accede personalmente sul sito. Nessuna interfaccia JavaScript con privilegi nativi esposta alle pagine. CAPTCHA e verifiche del sito richiedono intervento personale.
 

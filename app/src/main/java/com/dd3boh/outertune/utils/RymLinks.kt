@@ -13,6 +13,6 @@ object RymLinks {
 
     fun open(context: Context, title: String, artists: List<String>, album: Boolean) {
         val url = searchUrl(title, artists, album) ?: return
-        RymBrowser.open(url, RymFirstResult.Wanted(title.trim(), album))
+        RymBrowser.open(url, RymFirstResult.Wanted(album))
     }
 }

@@ -13,7 +13,7 @@ object RymBrowserPolicy {
         val uri = URI(raw)
         uri.scheme == "https" && uri.userInfo == null && uri.port in setOf(-1, 443) &&
             (uri.host in setOf("rateyourmusic.com", "www.rateyourmusic.com") ||
-                (uri.host in setOf("www.google.com", "google.com", "www.google.it", "google.it") && uri.path in setOf("/search", "/url", "/goto")) ||
+                (uri.host in setOf("www.google.com", "google.com", "www.google.it", "google.it") && uri.path in setOf("/search", "/url", "/goto", "/sorry/index")) ||
                 uri.host == "consent.google.com")
     }.getOrDefault(false)
 }

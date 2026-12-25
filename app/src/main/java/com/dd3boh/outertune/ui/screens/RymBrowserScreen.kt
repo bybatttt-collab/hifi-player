@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.webkit.*
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -45,7 +46,15 @@ class RymBrowserViewModel : ViewModel() {
     /** The search result still to be opened. Cleared once used, so Back can return to the results. */
     var wanted: RymFirstResult.Wanted? = null
 }
+/** RYM answers with an error and nothing else when it is asked for pages too quickly. */
+private const val EMPTY_ANSWER = "ERR_HTTP_RESPONSE_CODE_FAILURE"
+private const val RYM_RETRY_MILLIS = 6000L
+private const val RYM_RETRY_PAUSE = 60000L
+/** How long a search may stay hidden before Google's page is shown for what it is. */
+private const val RYM_SEARCH_MILLIS = 12000L
 private val RymAdBlockKey = booleanPreferencesKey("hifiRymBlockAds")
+
+private fun onRym(url: String) = runCatching { URI(url).host }.getOrNull()?.removePrefix("www.") == "rateyourmusic.com"
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -77,6 +86,28 @@ fun RymBrowserScreen() {
     var forward by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(1f) }
     var error by remember { mutableStateOf(false) }
+    // From the search being asked for until the page it leads to is drawn: Google is not shown.
+    var searching by remember { mutableStateOf(false) }
+    // RYM answered with nothing. One new try by itself, at most one a minute, then it is the
+    // listener's: asking again and again is what makes RYM answer like this.
+    var emptyAnswer by remember { mutableStateOf(false) }
+    var retrying by remember { mutableStateOf(false) }
+    val times = remember { longArrayOf(-RYM_RETRY_PAUSE, -RYM_RETRY_PAUSE) } // The last failure, the last try.
+    fun reload() {
+        // Covered until the page, or the next failure, is there.
+        if (emptyAnswer) { emptyAnswer = false; searching = true }
+        web?.reload()
+    }
+    LaunchedEffect(emptyAnswer) {
+        retrying = emptyAnswer && SystemClock.elapsedRealtime() - times[1] > RYM_RETRY_PAUSE
+        if (!retrying) return@LaunchedEffect
+        delay(RYM_RETRY_MILLIS)
+        times[1] = SystemClock.elapsedRealtime()
+        reload()
+    }
+    LaunchedEffect(searching) {
+        if (searching) { delay(RYM_SEARCH_MILLIS); searching = false }
+    }
     var more by remember { mutableStateOf(false) }
     var previousBlock by remember { mutableStateOf(blockAds) }
     LaunchedEffect(blockAds) {
@@ -124,9 +155,10 @@ fun RymBrowserScreen() {
             val target = RymFirstResult.pick(results, wanted)
             if (target != null) {
                 model.wanted = null
+                // Still hidden: RYM's page uncovers itself once it is drawn.
                 view.evaluateJavascript("location.href=" + JSONObject.quote(target), null)
             } else if (attempt < 4) main.postDelayed({ if (web === view) openWanted(view, url, attempt + 1) }, 600)
-            else if (results.isNotEmpty()) model.wanted = null // None names it: the list is the answer.
+            else { model.wanted = null; searching = false } // Nothing on RYM: Google says so itself.
         }
     }
     fun resolve(save: Boolean) {
@@ -157,7 +189,7 @@ fun RymBrowserScreen() {
             Text("RYM", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             IconButton(onClick = { web?.goBack() }, enabled = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Pagina precedente") }
             IconButton(onClick = { web?.goForward() }, enabled = forward) { Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Pagina successiva") }
-            IconButton(onClick = { web?.reload() }) { Icon(Icons.Rounded.Refresh, "Ricarica RYM") }
+            IconButton(onClick = { reload() }) { Icon(Icons.Rounded.Refresh, "Ricarica RYM") }
             Box {
                 IconButton(onClick = { more = true }) { Icon(Icons.Rounded.MoreVert, "Menu browser RYM") }
                 DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
@@ -178,8 +210,9 @@ fun RymBrowserScreen() {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
         if (progress < 1f) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-        if (error) Text("Pagina non disponibile. Puoi riprovare con Ricarica.", modifier = Modifier.padding(12.dp))
-        AndroidView(modifier = Modifier.fillMaxWidth().weight(1f), factory = { viewContext ->
+        if (error && !emptyAnswer) Text("Pagina non disponibile. Puoi riprovare con Ricarica.", modifier = Modifier.padding(12.dp))
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+        AndroidView(modifier = Modifier.fillMaxSize(), factory = { viewContext ->
             WebView(viewContext).apply {
                 web = this
                 settings.javaScriptEnabled = true
@@ -214,14 +247,25 @@ fun RymBrowserScreen() {
                         return true
                     }
                     override fun onPageStarted(view: WebView, url: String?, icon: Bitmap?) {
-                        error = false; album = null; blocked = 0; updateNavigation(view)
+                        // The error page announces itself as a page too, right after the error.
+                        if (SystemClock.elapsedRealtime() - times[0] > 1000) { error = false; emptyAnswer = false }
+                        album = null; blocked = 0; updateNavigation(view)
+                        // Google asking for consent or a check needs the listener.
+                        if (url != null && ("consent.google." in url.substringBefore('?') || "/sorry/" in url.substringBefore('?'))) searching = false
+                    }
+                    override fun onPageCommitVisible(view: WebView, url: String?) {
+                        if (url != null && onRym(url)) searching = false
                     }
                     override fun onPageFinished(view: WebView, url: String?) {
                         updateNavigation(view)
                         url?.let { pageContext(view, it); openWanted(view, it) }
                     }
                     override fun onReceivedError(view: WebView, target: WebResourceRequest, failure: WebResourceError) {
-                        if (target.isForMainFrame) { error = true; progress = 1f }
+                        if (target.isForMainFrame) {
+                            error = true; progress = 1f; searching = false
+                            times[0] = SystemClock.elapsedRealtime()
+                            emptyAnswer = failure.description?.contains(EMPTY_ANSWER) == true
+                        }
                     }
                 }
                 webChromeClient = object : WebChromeClient() {
@@ -229,15 +273,34 @@ fun RymBrowserScreen() {
                 }
                 val pending = request
                 if (pending != null && model.appliedRequest != pending.id) {
-                    model.appliedRequest = pending.id; model.wanted = pending.wanted; loadUrl(pending.url)
+                    model.appliedRequest = pending.id; model.wanted = pending.wanted; searching = pending.wanted != null; loadUrl(pending.url)
                 } else if (model.saved?.let { restoreState(it) } == null) loadUrl(RymBrowserPolicy.HOME)
             }
         }, update = { view ->
-            request?.takeIf { it.id != model.appliedRequest }?.let { model.appliedRequest = it.id; model.wanted = it.wanted; view.loadUrl(it.url) }
+            request?.takeIf { it.id != model.appliedRequest }?.let { model.appliedRequest = it.id; model.wanted = it.wanted; searching = it.wanted != null; view.loadUrl(it.url) }
         }, onRelease = { view ->
             model.saved = Bundle().also { view.saveState(it) }
             CookieManager.getInstance().flush()
             view.stopLoading(); view.destroy(); web = null
         })
+        if (searching || emptyAnswer) Surface(Modifier.fillMaxSize()) {
+            Column(
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp, androidx.compose.ui.Alignment.CenterVertically),
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+            ) {
+                if (searching || retrying) CircularProgressIndicator()
+                Text(
+                    when {
+                        searching -> "Cerco su RYM…"
+                        retrying -> "RYM non ha risposto. Riprovo fra qualche secondo."
+                        else -> "RYM continua a non rispondere. Forse sono state aperte troppe pagine in poco tempo: aspetta un minuto e riprova."
+                    },
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                if (!searching && !retrying) Button(onClick = { reload() }) { Text("Riprova") }
+            }
+        }
+        }
     }
 }
