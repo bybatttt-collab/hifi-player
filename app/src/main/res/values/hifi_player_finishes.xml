@@ -13,4 +13,11 @@
     <string name="hifi_back_length">Length</string>
     <string name="hifi_back_hint">Tap to turn the cover over</string>
     <string name="hifi_back_flip">Turn the cover over</string>
+    <string name="hifi_artist_add">＋ Add artist</string>
+    <string name="hifi_artist_missing">Missing artist</string>
+    <string name="hifi_artist_name">Artist name</string>
+    <string name="hifi_artist_album">Also for the other %d songs on the album with no artist</string>
+    <string name="hifi_christmas_close">Merry Christmas!</string>
+    <string name="hifi_christmas_image">A kitten dressed as Santa Claus in a T-shirt that says “Post-punk natalizio”, wishing a merry Christmas</string>
+    <string name="hifi_christmas_news">New in 0.4.8: where a song has no artist, you can type it in yourself.</string>
 </resources>

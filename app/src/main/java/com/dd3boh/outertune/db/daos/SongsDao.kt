@@ -28,6 +28,12 @@ import java.time.ZoneOffset
 interface SongsDao {
 
     companion object {
+        const val NAMELESS_ALBUM_SONGS =
+            "SELECT DISTINCT other.songId FROM song_album_map AS other " +
+                "JOIN song_album_map AS mine ON mine.albumId = other.albumId " +
+                "WHERE mine.songId = :songId AND other.songId != :songId " +
+                "AND other.songId NOT IN (SELECT songId FROM song_artist_map)"
+
         /**
          * Most played songs, most played first.
          *
@@ -73,6 +79,10 @@ interface SongsDao {
             "WHERE song_artist_map.songId = :songId ORDER BY song_artist_map.position"
     )
     fun artistNamesOf(songId: String): List<String>
+
+    /** The other songs on [songId]'s albums that have no artist either. */
+    @Query(NAMELESS_ALBUM_SONGS)
+    fun albumSongsWithoutArtist(songId: String): List<String>
 
     @Transaction
     @Query("SELECT * FROM song WHERE title LIKE '%' || :query || '%' AND (inLibrary IS NOT NULL OR dateDownload IS NOT NULL) LIMIT :previewSize")

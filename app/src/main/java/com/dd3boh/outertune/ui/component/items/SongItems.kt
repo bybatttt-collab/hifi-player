@@ -60,6 +60,7 @@ import com.dd3boh.outertune.db.entities.PlaylistSong
 import com.dd3boh.outertune.db.entities.Song
 import com.dd3boh.outertune.extensions.toMediaItem
 import com.dd3boh.outertune.models.DirectoryTree
+import com.dd3boh.outertune.ui.component.AddArtist
 import com.dd3boh.outertune.ui.component.PlayingIndicatorBox
 import com.dd3boh.outertune.ui.component.SwipeToQueueBox
 import com.dd3boh.outertune.ui.component.button.IconButton
@@ -115,14 +116,16 @@ fun SongListItem(
     val playerConnection = LocalPlayerConnection.current ?: return
 
     val listItem: @Composable () -> Unit = {
+        val detail = caption ?: makeTimeString(song.song.duration * 1000L)
+        val nameless = song.artists.none { it.name.isNotBlank() }
         ListItem(
             title = song.song.title,
-            subtitle = joinByBullet(
+            subtitle = if (nameless) detail.takeIf { it.isNotEmpty() }?.let { "• $it" } else joinByBullet(
                 song.artists.joinToString { it.name },
-                caption ?: makeTimeString(song.song.duration * 1000L)
+                detail
             ),
             badges = {
-                
+                if (nameless) AddArtist(song.id, enabled = inSelectMode != true)
                 if (showInLibraryIcon && song.song.isLocal) {
                     Icon.FolderCopy()
                 }

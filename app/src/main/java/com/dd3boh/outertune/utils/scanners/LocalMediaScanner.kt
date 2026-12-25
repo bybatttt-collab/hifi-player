@@ -360,7 +360,8 @@ class LocalMediaScanner(val context: Context, scannerImpl: ScannerImpl) {
                     }
 
                     // destroy existing artist links
-                    unlinkSongArtists(songToUpdate.id)
+                    // A file that names nobody keeps the artist the listener typed.
+                    if (artistsToDo.isNotEmpty()) unlinkSongArtists(songToUpdate.id)
                     unlinkSongAlbums(songToUpdate.id)
                     unlinkSongGenres(songToUpdate.id)
 

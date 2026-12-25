@@ -983,6 +983,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                if (oobeStatus >= OOBE_VERSION && !updatePromptVisible) {
+                    com.dd3boh.outertune.ui.component.ChristmasGreeting()
+                }
+
                 val density = LocalDensity.current
                 // ignoringVisibility, NOT systemBars: the landscape player hides the bars, and
                 // bottomInset feeds the player sheet's collapsedBound, which is a remember() key

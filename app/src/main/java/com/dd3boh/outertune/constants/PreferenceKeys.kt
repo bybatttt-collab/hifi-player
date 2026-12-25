@@ -568,6 +568,9 @@ val RecognitionHistoryKey = stringPreferencesKey("recognitionHistory")
  */
 val WalkthroughSeenVersionKey = intPreferencesKey("walkthroughSeenVersion")
 
+/** The Christmas greeting of 0.4.8 has been closed: it is shown once. */
+val ChristmasGreetingSeenKey = booleanPreferencesKey("christmasGreetingSeen")
+
 /**
  * The cards of the welcome back page looked at so far, one id a line. Kept until every new thing
  * has been looked at or the card on Home is dismissed: held in memory alone, the ticks were gone

@@ -2,6 +2,14 @@
 
 Lettore Android sperimentale per YouTube Music e file locali. Fork indipendente di [InterTune](https://github.com/ItzSkyeYT/InterTune), revisione iniziale 0f300ee97246383f465e38e246ee609bae010050, GPL-3.0-only. Nessuna affiliazione con YouTube, Pear, InterTune o Rate Your Music.
 
+## Versione 0.4.8
+
+Artista mancante, aggiunto a mano.
+
+- **Artista mancante:** negli elenchi dei brani salvati, dove l’artista manca, tocca “＋ Aggiungi artista” e scrivi il nome. Da quel momento il brano può essere inviato a Last.fm.
+- **Più brani insieme:** se altri brani dell’album sono senza artista, puoi spuntare la casella per dare anche a loro lo stesso nome. La casella parte spenta e i brani che hanno già un artista non cambiano.
+- **Buon Natale:** dopo l’aggiornamento, un gattino ti fa gli auguri. Compare una volta sola, fino al 6 gennaio.
+
 ## Versione 0.4.7
 
 Coda più comoda, retro di copertina e RYM diretto.

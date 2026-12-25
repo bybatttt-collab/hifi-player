@@ -13,4 +13,11 @@
     <string name="hifi_back_length">Durata</string>
     <string name="hifi_back_hint">Tocca per girare la copertina</string>
     <string name="hifi_back_flip">Gira la copertina</string>
+    <string name="hifi_artist_add">＋ Aggiungi artista</string>
+    <string name="hifi_artist_missing">Artista mancante</string>
+    <string name="hifi_artist_name">Nome dell’artista</string>
+    <string name="hifi_artist_album">Anche agli altri brani dell’album senza artista (%d)</string>
+    <string name="hifi_christmas_close">Buon Natale!</string>
+    <string name="hifi_christmas_image">Un gattino vestito da Babbo Natale, con la maglietta “Post-punk natalizio”, fa gli auguri</string>
+    <string name="hifi_christmas_news">Novità della 0.4.8: se a un brano manca l’artista, puoi aggiungerlo a mano.</string>
 </resources>

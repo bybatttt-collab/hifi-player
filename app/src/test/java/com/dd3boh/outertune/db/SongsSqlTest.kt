@@ -83,4 +83,19 @@ class SongsSqlTest {
         assertEquals(listOf("d", "c"), mostPlayedSongIds(fromTimeStamp = -1L, limit = 2, offset = 0))
         assertEquals(listOf("b", "a"), mostPlayedSongIds(fromTimeStamp = -1L, limit = 2, offset = 2))
     }
+
+    @Test
+    fun `an artist typed for a song is offered to the songs of its album that have none, and to no others`() {
+        for (id in listOf("mine", "nameless", "named", "elsewhere")) song(id)
+        for (album in listOf("one", "two")) exec("INSERT INTO album(id, title, songCount, duration, lastUpdateTime) VALUES ('$album', '$album', 1, 1, 0)")
+        for ((id, album) in listOf("mine" to "one", "nameless" to "one", "named" to "one", "elsewhere" to "two"))
+            exec("INSERT INTO song_album_map(songId, albumId, `index`) VALUES ('$id', '$album', 0)")
+        exec("INSERT INTO artist(id, name, lastUpdateTime) VALUES ('LA1', 'Someone', 0)")
+        exec("INSERT INTO song_artist_map(songId, artistId, position) VALUES ('named', 'LA1', 0)")
+
+        val found = db.createStatement().use { st ->
+            st.executeQuery(SongsDao.NAMELESS_ALBUM_SONGS.replace(":songId", "'mine'")).use { rs -> buildList { while (rs.next()) add(rs.getString(1)) } }
+        }
+        assertEquals(listOf("nameless"), found)
+    }
 }

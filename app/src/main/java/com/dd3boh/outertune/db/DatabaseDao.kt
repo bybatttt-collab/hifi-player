@@ -207,6 +207,20 @@ interface DatabaseDao : SongsDao, AlbumsDao, ArtistsDao, PlaylistsDao, QueueDao,
         if (mediaMetadata.artists.isNotEmpty() && artistNamesOf(mediaMetadata.id).isEmpty()) insertArtistsOf(mediaMetadata)
     }
 
+    /**
+     * Gives the songs [songIds] that have no artist the one the listener typed. It is stored as any
+     * other artist is, so opening the album again leaves it. Never one read from the phone's files:
+     * those are deleted when the files are scanned again, and would take the name with them.
+     */
+    @Transaction
+    fun nameMissingArtist(songIds: List<String>, name: String) {
+        val nameless = songIds.filter { artistNamesOf(it).isEmpty() }
+        if (name.isBlank() || nameless.isEmpty()) return
+        val artist = artistByName(name.trim())?.takeIf { !it.isLocal }
+            ?: ArtistEntity(id = ArtistEntity.generateArtistId(), name = name.trim()).also(::insert)
+        nameless.forEach { insert(SongArtistMap(songId = it, artistId = artist.id, position = 0)) }
+    }
+
     @Transaction
     fun insert(mediaMetadata: MediaMetadata, block: (SongEntity) -> SongEntity = { it }) {
         if (insert(mediaMetadata.toSongEntity().let(block)) == -1L) return

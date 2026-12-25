@@ -2197,6 +2197,15 @@ class MusicService : MediaLibraryService(),
         adaptiveChanged()
     }
 
+    /**
+     * [meta] with the artists the library has for it, when it names none: the song may have been
+     * queued before the listener typed its artist, and Last.fm is sent nothing without one.
+     */
+    private suspend fun withStoredArtists(meta: MediaMetadata): MediaMetadata =
+        if (meta.artists.isNotEmpty()) meta
+        else meta.copy(artists = withContext(Dispatchers.IO) { database.artistNamesOf(meta.id) }
+            .map { MediaMetadata.Artist(id = null, name = it) })
+
     /** [song] was swiped out of the queue sheet. See AdaptiveQueue.Heard.removedByHand. Main thread. */
     fun noteRemovedByHand(song: MediaMetadata) {
         heard.removedByHand(song.id, song.title, song.artists.map { it.name })
@@ -4241,7 +4250,7 @@ class MusicService : MediaLibraryService(),
             replanQueueTail(strong = reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && !transitionWentBack, skip = leftAs == AdaptiveQueue.Leave.SKIPPED)
         }
         // "Listening now" on Last.fm. Not a scrobble, not stored, and allowed to fail quietly.
-        mediaItem?.metadata?.let { meta -> scope.launch { scrobbler.nowPlaying(meta) } }
+        mediaItem?.metadata?.let { meta -> scope.launch { scrobbler.nowPlaying(withStoredArtists(meta)) } }
         // +2 when and error happens, and -1 when transition. Thus when error, number increments by 1, else doesn't change
         if (consecutivePlaybackErr > 0) {
             consecutivePlaybackErr--
@@ -4848,7 +4857,7 @@ class MusicService : MediaLibraryService(),
                 mediaItem.metadata?.let { meta ->
                     lastingScope.launch {
                         scrobbler.scrobble(
-                            metadata = meta,
+                            metadata = withStoredArtists(meta),
                             playedMs = playbackStats.totalPlayTimeMs,
                             // When it STARTED, which is what Last.fm orders history by. Using the
                             // finish time would shift every entry by the length of the song.
