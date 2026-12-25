@@ -150,7 +150,7 @@ class AdaptiveWiringTest {
         assertTrue("noteByHand(q, items)" in body(service, "fun enqueueNext("))
         assertTrue("queueBoard.getCurrentQueue()?.let { noteByHand(it, items) }" in body(service, "fun enqueueEnd("))
         val sheet = code("ui/player/Queue.kt")
-        assertEquals("both swipes", 2, Regex("""playerConnection\.service\.noteRemovedByHand\(it\)""").findAll(sheet).count())
+        assertEquals("both swipes, in one place, once the undo has passed", 1, Regex("""playerConnection\.service\.noteRemovedByHand\(it\)""").findAll(sheet).count())
         assertTrue("playerConnection.service.noteMovedByHand(it)" in sheet)
     }
 

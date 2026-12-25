@@ -16,9 +16,26 @@ class RymFirstResultTest {
         listOf("javascript:alert(1)", "https://example.com/release/album/test/", "https://rateyourmusic.com.evil.example/release/x/", "https://evil@rateyourmusic.com/release/x/", "http://rateyourmusic.com/release/x/", "https://rateyourmusic.com/artist/autechre").forEach { assertNull(it, RymFirstResult.resultUrl(it, true)) }
     }
 
-    @Test fun firstAlbumResultBeatsOtherSearchLinks() {
-        val second = album.replace("tri-repetae", "elsewhere")
-        assertEquals(album, RymFirstResult.firstLink("<a href='https://example.com'>Other</a><a href='$album'><h3>Tri Repetae</h3></a><a href='$second'><h3>Second</h3></a>", true))
-        assertNull(RymFirstResult.firstLink("<html>Consent required</html>", true))
+    private fun result(link: String, heading: String) =
+        RymFirstResult.Candidate(link, heading, heading + "Rate Your Musichttps://rateyourmusic.com › release")
+
+    @Test fun opensTheOpaqueGoogleLinkOfTheResultNamingTheAlbum() {
+        val other = result("https://www.google.com/goto?url=CAESaaa", "Heinrich von Meissen: Frauenlob by Sequentia (Album)")
+        val edda = result("https://www.google.com/goto?url=CAESbbb", "Edda - Myths From Medieval Iceland by Sequentia (Album)")
+        assertEquals(edda.href, RymFirstResult.pick(listOf(other, edda), RymFirstResult.Wanted("EDDA: Myths from Medieval Iceland (Remastered)", true)))
+        assertNull(RymFirstResult.pick(listOf(other), RymFirstResult.Wanted("Edda", true)))
+        assertNull(RymFirstResult.pick(emptyList(), RymFirstResult.Wanted("Edda", true)))
+    }
+
+    @Test fun prefersADirectLinkAndRefusesOtherSites() {
+        val wanted = RymFirstResult.Wanted("Tri Repetae", true)
+        assertEquals(album, RymFirstResult.pick(listOf(result(album, "Tri Repetae by Autechre")), wanted))
+        val elsewhere = RymFirstResult.Candidate("https://www.google.com/goto?url=CAESccc", "Tri Repetae", "Tri Repetae https://example.com")
+        assertNull(RymFirstResult.pick(listOf(elsewhere, result("https://evil.example/goto?url=x", "Tri Repetae")), wanted))
+    }
+
+    @Test fun onlyTheGoogleResultsPageIsRead() {
+        assertTrue(RymFirstResult.isResultsPage("https://www.google.com/search?q=a+site%3Arateyourmusic.com%2Frelease%2F"))
+        listOf("https://consent.google.com/m", "https://rateyourmusic.com/search?q=a", "http://www.google.com/search?q=a").forEach { assertFalse(it, RymFirstResult.isResultsPage(it)) }
     }
 }

@@ -303,7 +303,10 @@ object YouTube {
             album = album,
             songs = when {
                 !withSongs -> emptyList()
-                !listedSongs.isNullOrEmpty() -> listedSongs
+                // A row that names nobody takes the album's artists, as on the album's own page.
+                !listedSongs.isNullOrEmpty() -> listedSongs.map {
+                    if (it.artists.isEmpty()) it.copy(artists = album.artists.orEmpty()) else it
+                }
                 else -> AlbumPage.getSongs(response, album)
             },
             otherVersions = response.contents.twoColumnBrowseResultsRenderer.secondaryContents?.sectionListRenderer?.contents?.getOrNull(1)?.musicCarouselShelfRenderer?.contents

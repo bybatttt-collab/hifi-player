@@ -4,4 +4,13 @@
     <string name="hifi_player_finish_metal">Anni ’80 · Metallo nero</string>
     <string name="hifi_player_finish_satin">Anni ’80 · Nero satinato</string>
     <string name="hifi_player_finish_silver">Anni ’80 · Argento spazzolato</string>
+    <string name="hifi_crt_lines">Linee CRT sulla copertina</string>
+    <string name="hifi_crt_lines_description">Linee statiche e marcate, solo sulla copertina.</string>
+    <string name="hifi_queue_remove">Togli</string>
+    <string name="hifi_queue_removed">Brano tolto dalla coda</string>
+    <string name="hifi_back_year">Anno</string>
+    <string name="hifi_back_songs">Brani</string>
+    <string name="hifi_back_length">Durata</string>
+    <string name="hifi_back_hint">Tocca per girare la copertina</string>
+    <string name="hifi_back_flip">Gira la copertina</string>
 </resources>

@@ -63,3 +63,19 @@ Nelle finiture hardware in verticale il titolo usa sempre due righe (minLines e 
 ## Ultima scelta: una riga per titolo e artista
 
 La riserva di due righe è sostituita dalla richiesta successiva: titolo e artista hanno ciascuno una sola riga, vicine, senza padding aggiuntivo del font. I nomi lunghi scorrono orizzontalmente dopo una breve pausa. Le altezze di riga scalano con il testo di sistema. Il blocco inferiore riceve un ulteriore rialzo di 32dp rispetto alla revisione precedente (sostituisce la richiesta intermedia di 16dp). Cornice fissa e separazione fra copertine rimangono invariate.
+
+## Revisione locale dei pulsanti approvata il 29 ottobre
+
+Dopo la conferma dell’anteprima dei componenti, le finiture hardware usano pulsanti secondari squadrati da 48dp e angoli da 1,5dp. Anche trasporto e Play/Pausa usano spigoli discreti, con bordi leggermente rialzati sui quattro lati. Misure, posizioni, colori e logo RYM rimangono invariati. HiFi attuale mantiene la variante circolare dei comandi secondari.
+
+Tolto il filtro per lunghezza e alfabeto: viene richiesto sempre Dot Gothic 16. Il file font incluso contiene i caratteri giapponesi del titolo di riferimento e quelli cirillici verificati; Android può scegliere un carattere alternativo per i singoli glifi mancanti, senza sostituire tutta la riga. La verifica locale della mappa del font non equivale a una prova visiva di ogni lingua su Android. Questa revisione resta locale e non aggiorna automaticamente la release GitHub 0.4.6.
+
+## Proposta locale Coda, CRT e posizione del mini-player
+
+Il pannello Coda delle finiture hardware riprende superficie, font, pulsanti e palette del player. Elenco, salvataggio delle code, ricerca, selezione, riordino e comandi conservano le azioni esistenti. Le altre viste mantengono il proprio tema.
+
+L’interruttore Linee CRT sulla copertina compare solo con una delle tre finiture hardware. Default spento, intensità Marcato approvata: una linea scura di 1dp ogni 3dp, opacità 22%, senza animazione. La copertina nel carosello riceve l’effetto nel viewport fisso; la cornice, testi, errori e vista testi non vengono filtrati.
+
+Per il mini-player tagliato è stata corretta una possibile corsa: scritture asincrone dei delta di trascinamento potevano interrompere il ritorno a un ancoraggio. Gli aggiornamenti ora accumulano il target, sostituiscono quelli pendenti e li cancellano prima di chiusura, apertura o rilascio. Tre test simulano scritture ritardate, delta ravvicinati e inversione ai limiti. La causa esatta del difetto intermittente osservato non è stata riprodotta sul telefono: la prova reale resta necessaria.
+
+La build comprende 35 test mirati passati. Prima dell’installazione si attende la scelta dell’utente sulla proposta visiva Coda. Nessuna nuova pubblicazione GitHub.

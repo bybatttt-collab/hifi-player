@@ -93,6 +93,7 @@ import com.dd3boh.outertune.cast.CastNetwork
 import com.dd3boh.outertune.cast.CastServer
 import com.dd3boh.outertune.cast.ReceiverLink
 import com.dd3boh.outertune.cast.ReceiverStatus
+import com.dd3boh.outertune.constants.AUTO_LOAD_MORE_DEFAULT
 import com.dd3boh.outertune.constants.AutoLoadMoreKey
 import com.dd3boh.outertune.constants.ENABLE_FFMETADATAEX
 import com.dd3boh.outertune.constants.KeepAliveKey
@@ -625,7 +626,7 @@ class MusicService : MediaLibraryService(),
     @Volatile private var listenHistoryPaused = false
     /** Similar songs come from Both or Last.fm only, so a song played is asked about on Last.fm too. */
     @Volatile private var asksLastFm = false
-    @Volatile private var autoLoadMore = true
+    @Volatile private var autoLoadMore = AUTO_LOAD_MORE_DEFAULT
     @Volatile private var adaptiveQueueMode = AdaptiveQueueMode.AUTOPLAY_ONLY
 
     /**
@@ -1272,7 +1273,7 @@ class MusicService : MediaLibraryService(),
                         }
                     }
                 }
-            dataStore.data.map { it[AutoLoadMoreKey] ?: true }.distinctUntilChanged()
+            dataStore.data.map { it[AutoLoadMoreKey] ?: AUTO_LOAD_MORE_DEFAULT }.distinctUntilChanged()
                 .collectLatest(scope) { autoLoadMore = it }
             dataStore.data.map { it[ContextChipKey] ?: 0 }.distinctUntilChanged()
                 .collectLatest(scope) { contextChip = it }

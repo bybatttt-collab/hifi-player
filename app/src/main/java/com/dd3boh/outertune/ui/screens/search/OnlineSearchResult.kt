@@ -48,7 +48,6 @@ import com.dd3boh.outertune.constants.SwipeToQueueKey
 import com.dd3boh.outertune.extensions.toMediaItem
 import com.dd3boh.outertune.models.toMediaMetadata
 import com.dd3boh.outertune.playback.queues.ListQueue
-import com.dd3boh.outertune.playback.queues.YouTubeQueue
 import com.dd3boh.outertune.ui.component.ChipsRow
 import com.dd3boh.outertune.ui.component.EmptyPlaceholder
 import com.dd3boh.outertune.ui.component.LazyColumnScrollbar
@@ -178,13 +177,10 @@ fun OnlineSearchResult(
                                         if (item.id == mediaMetadata?.id) {
                                             playerConnection.togglePlayPause()
                                         } else {
-                                            // Radio, not the rest of the search. Tapping a result used to queue every other song the
-                                            // search happened to return, so looking up one track left you playing
-                                            // unrelated songs that merely matched the same words. This is what the
-                                            // browse screen, Quick picks and the long-press "Start radio" already do.
+                                            // Only the song tapped: neither the rest of the search nor a radio
+                                            // after it. "Start radio" in the song's menu still starts one.
                                             playerConnection.playQueue(
-                                                YouTubeQueue.radio(item.toMediaMetadata()),
-                                                isRadio = true,
+                                                ListQueue.single(item.toMediaMetadata()),
                                                 replace = true,
                                                 origin = PlayOrigin.SEARCH,
                                             )

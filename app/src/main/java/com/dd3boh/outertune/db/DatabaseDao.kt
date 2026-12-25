@@ -182,9 +182,7 @@ interface DatabaseDao : SongsDao, AlbumsDao, ArtistsDao, PlaylistsDao, QueueDao,
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun insert(map: RelatedSongMap)
 
-    @Transaction
-    fun insert(mediaMetadata: MediaMetadata, block: (SongEntity) -> SongEntity = { it }) {
-        if (insert(mediaMetadata.toSongEntity().let(block)) == -1L) return
+    fun insertArtistsOf(mediaMetadata: MediaMetadata) {
         mediaMetadata.artists.forEachIndexed { index, artist ->
             val artistId = artist.id ?: artistByName(artist.name)?.id ?: ArtistEntity.generateArtistId()
             insert( // TODO: use upsert???
@@ -202,6 +200,17 @@ interface DatabaseDao : SongsDao, AlbumsDao, ArtistsDao, PlaylistsDao, QueueDao,
                 )
             )
         }
+    }
+
+    /** Names the artists of a stored song that has none. One that has any is left as it is. */
+    fun addMissingArtists(mediaMetadata: MediaMetadata) {
+        if (mediaMetadata.artists.isNotEmpty() && artistNamesOf(mediaMetadata.id).isEmpty()) insertArtistsOf(mediaMetadata)
+    }
+
+    @Transaction
+    fun insert(mediaMetadata: MediaMetadata, block: (SongEntity) -> SongEntity = { it }) {
+        if (insert(mediaMetadata.toSongEntity().let(block)) == -1L) return
+        insertArtistsOf(mediaMetadata)
         mediaMetadata.genre?.forEachIndexed { index, genre ->
             val genreId = genreByName(genre.title)?.id ?: GenreEntity.generateGenreId()
             insert( // TODO: use upsert???
@@ -318,6 +327,7 @@ interface DatabaseDao : SongsDao, AlbumsDao, ArtistsDao, PlaylistsDao, QueueDao,
         update(updated)
         albumPage.songs.map(SongItem::toMediaMetadata)
             .onEach(::insert)
+            .onEach(::addMissingArtists)
             .mapIndexed { index, song ->
                 SongAlbumMap(
                     songId = song.id,

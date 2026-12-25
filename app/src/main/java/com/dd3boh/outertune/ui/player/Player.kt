@@ -977,7 +977,7 @@ fun BottomSheetPlayer(
             val controlsContent: @Composable ColumnScope.(MediaMetadata) -> Unit = { mediaMetadata ->
                 Log.v(TAG, "PLR-3.xb")
                 val playPauseRoundness by animateDpAsState(
-                    targetValue = 8.dp,
+                    targetValue = if (playerFinish == HifiPlayerFinish.CURRENT) 8.dp else 1.5.dp,
                     animationSpec = tween(durationMillis = 100, easing = LinearEasing),
                     label = "playPauseRoundness"
                 )
@@ -2001,7 +2001,7 @@ private class FadeWhenClippedNode(var length: Dp) : Modifier.Node(), LayoutModif
     }
 }
 
-/** Outlined HiFi action, with a 48dp touch target. */
+/** HiFi action: square hardware key, retaining a 48dp touch target and the classic round option. */
 @Composable
 private fun PlayerCircleButton(
     painter: Painter,
@@ -2013,12 +2013,14 @@ private fun PlayerCircleButton(
     onClick: () -> Unit,
 ) {
     val finish = LocalHifiPlayerFinish.current
+    val buttonShape = if (finish == HifiPlayerFinish.CURRENT) CircleShape else RoundedCornerShape(1.5.dp)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(48.dp)
-            .clip(CircleShape)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), CircleShape)
+            .clip(buttonShape)
+            .border(1.dp, if (finish == HifiPlayerFinish.CURRENT)
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f) else Color.Black.copy(alpha = 0.75f), buttonShape)
             .background(MaterialTheme.colorScheme.surface)
             .hifiHardwareButton(finish)
             .alpha(if (enabled) 1f else 0.4f)
@@ -2175,6 +2177,7 @@ private fun SwipeableArtwork(
     }
     val finish = LocalHifiPlayerFinish.current
     val showLyrics by rememberPreference(ShowLyricsKey, defaultValue = false)
+    val crtLines by rememberPreference(HifiCrtLinesKey, defaultValue = false)
     val strip: @Composable (Modifier, PaddingValues) -> Unit = { gridModifier, padding ->
         LazyHorizontalGrid(
             state = gridState,
@@ -2206,6 +2209,7 @@ private fun SwipeableArtwork(
                     .clip(RoundedCornerShape(6.dp))
                     .background(Color(0xFF101214))
                     .hifiArtworkBezel(finish)
+                    .hifiCrtLines(crtLines)
             ) {
                 CompositionLocalProvider(LocalHifiArtworkViewportWidth provides side) {
                     strip(Modifier.fillMaxSize(), PaddingValues())

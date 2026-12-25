@@ -85,6 +85,7 @@ import com.dd3boh.outertune.constants.AdaptiveQueueMode
 import androidx.compose.material.icons.rounded.AccountCircle
 import com.dd3boh.outertune.constants.PlaybackAuthModeKey
 import com.dd3boh.outertune.constants.PlaybackAuthMode
+import com.dd3boh.outertune.constants.AUTO_LOAD_MORE_DEFAULT
 import com.dd3boh.outertune.constants.AutoLoadMoreKey
 import com.dd3boh.outertune.constants.KeepAliveKey
 import com.dd3boh.outertune.constants.SeekIncrement
@@ -134,7 +135,7 @@ import com.dd3boh.outertune.utils.rememberPreference
 
 @Composable
 fun ColumnScope.PlayerGeneralFrag() {
-    val (autoLoadMore, onAutoLoadMoreChange) = rememberPreference(AutoLoadMoreKey, defaultValue = true)
+    val (autoLoadMore, onAutoLoadMoreChange) = rememberPreference(AutoLoadMoreKey, defaultValue = AUTO_LOAD_MORE_DEFAULT)
 
     val context = LocalContext.current
     val (seekIncrement, onSeekIncrementChange) = rememberEnumPreference(

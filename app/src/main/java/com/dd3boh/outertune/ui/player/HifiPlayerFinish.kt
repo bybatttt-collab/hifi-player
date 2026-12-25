@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -27,14 +28,30 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.booleanPreferencesKey
 
 /** Separate from the obsolete cover-background preference, so old installs default to CURRENT. */
 enum class HifiPlayerFinish { CURRENT, BLACK_METAL, BLACK_SATIN, SILVER }
 
 val HifiPlayerFinishKey = stringPreferencesKey("hifiPlayerFinish")
+val HifiCrtLinesKey = booleanPreferencesKey("hifiArtworkCrtLines")
 val LocalHifiPlayerFinish = staticCompositionLocalOf { HifiPlayerFinish.CURRENT }
 /** Width of the fixed artwork window; the moving pages must not add their own bezel or gutters. */
 val LocalHifiArtworkViewportWidth = staticCompositionLocalOf<Dp?> { null }
+
+/** Marked static scanlines, matching the approved preview: 1dp dark line every 3dp at 22%. */
+fun Modifier.hifiCrtLines(enabled: Boolean): Modifier = if (!enabled) this else drawWithCache {
+    val step = 3.dp.toPx()
+    val thickness = 1.dp.toPx()
+    val count = (size.height / step).toInt() + 1
+    onDrawWithContent {
+        drawContent()
+        repeat(count) { index ->
+            drawRect(Color.Black.copy(alpha = 0.22f), Offset(0f, index * step),
+                androidx.compose.ui.geometry.Size(size.width, thickness))
+        }
+    }
+}
 
 /** The visible queue button replaces the old two-peek strip in the hardware portrait player. */
 internal fun PlayerQueueLayout.forHifiPortrait(bottomInset: Dp, enabled: Boolean): PlayerQueueLayout =
@@ -133,21 +150,35 @@ fun Modifier.hifiHardwareButton(finish: HifiPlayerFinish): Modifier =
         onDrawWithContent {
             drawRect(bevel)
             drawContent()
-            drawLine(Color.White.copy(alpha = 0.14f), Offset(6.dp.toPx(), 1.dp.toPx()),
-                Offset(size.width - 6.dp.toPx(), 1.dp.toPx()), 1.dp.toPx())
-            drawLine(Color.Black.copy(alpha = 0.45f), Offset(6.dp.toPx(), size.height - 1.dp.toPx()),
-                Offset(size.width - 6.dp.toPx(), size.height - 1.dp.toPx()), 1.dp.toPx())
+            val edge = 1.dp.toPx()
+            drawLine(Color.White.copy(alpha = 0.14f), Offset(edge, edge),
+                Offset(size.width - edge, edge), edge)
+            drawLine(Color.White.copy(alpha = 0.08f), Offset(edge, edge),
+                Offset(edge, size.height - edge), edge)
+            drawLine(Color.Black.copy(alpha = 0.35f), Offset(size.width - edge, edge),
+                Offset(size.width - edge, size.height - edge), edge)
+            drawLine(Color.Black.copy(alpha = 0.45f), Offset(edge, size.height - edge),
+                Offset(size.width - edge, size.height - edge), edge)
         }
     }
 
 @Composable
-fun Modifier.hifiTransportWell(finish: HifiPlayerFinish): Modifier =
+fun Modifier.hifiTransportWell(finish: HifiPlayerFinish, accented: Boolean = false): Modifier =
     if (finish == HifiPlayerFinish.CURRENT) this else padding(horizontal = 3.dp)
         .height(56.dp)
-        .clip(RoundedCornerShape(4.dp))
-        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp))
+        .clip(RoundedCornerShape(1.5.dp))
+        .border(1.dp, Color.Black.copy(alpha = 0.75f), RoundedCornerShape(1.5.dp))
+        .background(if (accented) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+        .hifiHardwareButton(finish)
+
+@Composable
+fun Modifier.hifiQueueAction(finish: HifiPlayerFinish): Modifier =
+    if (finish == HifiPlayerFinish.CURRENT) this else size(44.dp)
+        .clip(RoundedCornerShape(1.5.dp))
+        .border(1.dp, Color.Black.copy(alpha = 0.75f), RoundedCornerShape(1.5.dp))
         .background(MaterialTheme.colorScheme.surface)
         .hifiHardwareButton(finish)
+        .padding(10.dp)
 
 /** A bezel around the artwork only, leaving the rest of the faceplate exposed. */
 fun Modifier.hifiArtworkBezel(finish: HifiPlayerFinish): Modifier =

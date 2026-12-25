@@ -33,6 +33,7 @@ import com.dd3boh.outertune.viewmodels.RymAlbumActionsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.ByteArrayInputStream
@@ -41,6 +42,8 @@ import java.net.URI
 class RymBrowserViewModel : ViewModel() {
     var saved: Bundle? = null
     var appliedRequest = -1L
+    /** The search result still to be opened. Cleared once used, so Back can return to the results. */
+    var wanted: RymFirstResult.Wanted? = null
 }
 private val RymAdBlockKey = booleanPreferencesKey("hifiRymBlockAds")
 
@@ -100,6 +103,30 @@ fun RymBrowserScreen() {
                 val artists = (0 until minOf(array.length(), 12)).map { array.getString(it).trim().take(300) }.filter { it.isNotBlank() }
                 if (title.isBlank() || artists.isEmpty()) null else RymAlbumContext(title, artists, url)
             }.getOrNull()
+        }
+    }
+    /** The results can be drawn a little after the page says it has finished, so it looks again. */
+    fun openWanted(view: WebView, url: String, attempt: Int = 0) {
+        val wanted = model.wanted ?: return
+        if (!RymFirstResult.isResultsPage(url)) {
+            // A result was tapped first: going back to the list must not leave it again.
+            if (runCatching { URI(url).host }.getOrNull()?.endsWith("rateyourmusic.com") == true) model.wanted = null
+            return
+        }
+        view.evaluateJavascript(RymFirstResult.READ_RESULTS) { encoded ->
+            if (web !== view || model.wanted !== wanted || view.url != url) return@evaluateJavascript
+            val results = runCatching {
+                val array = JSONArray(JSONTokener(encoded).nextValue() as String)
+                (0 until array.length()).map { array.getJSONObject(it) }.map {
+                    RymFirstResult.Candidate(it.getString("href"), it.getString("heading"), it.getString("text"))
+                }
+            }.getOrDefault(emptyList())
+            val target = RymFirstResult.pick(results, wanted)
+            if (target != null) {
+                model.wanted = null
+                view.evaluateJavascript("location.href=" + JSONObject.quote(target), null)
+            } else if (attempt < 4) main.postDelayed({ if (web === view) openWanted(view, url, attempt + 1) }, 600)
+            else if (results.isNotEmpty()) model.wanted = null // None names it: the list is the answer.
         }
     }
     fun resolve(save: Boolean) {
@@ -191,7 +218,7 @@ fun RymBrowserScreen() {
                     }
                     override fun onPageFinished(view: WebView, url: String?) {
                         updateNavigation(view)
-                        url?.let { pageContext(view, it) }
+                        url?.let { pageContext(view, it); openWanted(view, it) }
                     }
                     override fun onReceivedError(view: WebView, target: WebResourceRequest, failure: WebResourceError) {
                         if (target.isForMainFrame) { error = true; progress = 1f }
@@ -202,11 +229,11 @@ fun RymBrowserScreen() {
                 }
                 val pending = request
                 if (pending != null && model.appliedRequest != pending.id) {
-                    model.appliedRequest = pending.id; loadUrl(pending.url)
+                    model.appliedRequest = pending.id; model.wanted = pending.wanted; loadUrl(pending.url)
                 } else if (model.saved?.let { restoreState(it) } == null) loadUrl(RymBrowserPolicy.HOME)
             }
         }, update = { view ->
-            request?.takeIf { it.id != model.appliedRequest }?.let { model.appliedRequest = it.id; view.loadUrl(it.url) }
+            request?.takeIf { it.id != model.appliedRequest }?.let { model.appliedRequest = it.id; model.wanted = it.wanted; view.loadUrl(it.url) }
         }, onRelease = { view ->
             model.saved = Bundle().also { view.saveState(it) }
             CookieManager.getInstance().flush()

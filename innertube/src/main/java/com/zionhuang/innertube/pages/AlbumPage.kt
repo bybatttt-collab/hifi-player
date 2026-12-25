@@ -108,12 +108,9 @@ data class AlbumPage(
                     ?: renderer.navigationEndpoint?.watchEndpoint?.videoId
                     ?: return null,
                 title = PageHelper.extractRuns(renderer.flexColumns, "MUSIC_VIDEO").firstOrNull()?.text ?: return null,
-                artists = PageHelper.extractRuns(renderer.flexColumns, "MUSIC_PAGE_TYPE_ARTIST").map{
-                    Artist(
-                        name = it.text,
-                        id = it.navigationEndpoint?.browseEndpoint?.browseId
-                    )
-                },
+                // Not only the linked names: an artist with no page of their own is plain text, and
+                // the song was then stored with nobody, shown without an artist and never scrobbled.
+                artists = PageHelper.songArtists(renderer.flexColumns),
                 album = album?.let {
                     Album(it.title, it.browseId)
                 } ?: renderer.flexColumns.getOrNull(2)?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstOrNull()?.let { run ->

@@ -1,39 +1,61 @@
 package com.dd3boh.outertune.utils
 
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.jsoup.Jsoup
 import java.net.URI
 import java.net.URLDecoder
-import java.util.concurrent.TimeUnit
 
+/**
+ * Picks the RYM page out of the Google results shown in the built-in browser.
+ *
+ * Google answers a request made outside a browser with a page asking for JavaScript, and its
+ * results no longer name their target: each is an opaque google.com/goto?url= link, which
+ * redirects to the page. So the results are read from the page once the browser has drawn it.
+ */
 object RymFirstResult {
-    private val client = OkHttpClient.Builder().followRedirects(false).connectTimeout(6, TimeUnit.SECONDS).readTimeout(6, TimeUnit.SECONDS).callTimeout(10, TimeUnit.SECONDS).build()
+    /** What to look for on the results page. */
+    data class Wanted(val title: String, val album: Boolean)
+    data class Candidate(val href: String, val heading: String, val text: String)
+
+    private val GOOGLE = setOf("www.google.com", "google.com", "www.google.it", "google.it")
+    private val BRACKETED = Regex("[(\\[][^)\\]]*[)\\]]")
+
+    fun isResultsPage(raw: String): Boolean = runCatching {
+        URI(raw).let { it.scheme == "https" && it.host in GOOGLE && it.path == "/search" }
+    }.getOrDefault(false)
+
     fun resultUrl(raw: String, album: Boolean): String? = runCatching {
         var uri = URI("https://www.google.com").resolve(raw)
-        if (uri.host in setOf("www.google.com", "google.com", "www.google.it", "google.it") && uri.path == "/url") {
+        if (uri.host in GOOGLE && uri.path == "/url") {
             val query = uri.rawQuery.orEmpty().split('&').map { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }.toMap()
             uri = URI(query["q"] ?: query["url"] ?: return null)
         }
         val prefix = if (album) "/release/" else "/song/"
         if (uri.scheme != "https" || uri.host !in setOf("rateyourmusic.com", "www.rateyourmusic.com") || uri.userInfo != null || uri.port !in setOf(-1, 443) || !uri.path.orEmpty().startsWith(prefix)) null else uri.toString()
     }.getOrNull()
-    fun firstLink(html: String, album: Boolean): String? {
-        val page = Jsoup.parse(html)
-        for (link in page.select("a:has(h3)")) resultUrl(link.attr("href"), album)?.let { return it }
-        for (link in page.select("a[href]")) resultUrl(link.attr("href"), album)?.let { return it }
-        return null
-    }
-    fun find(searchUrl: String, album: Boolean): String? = runCatching {
-        client.newCall(Request.Builder().url("$searchUrl&btnI=1").header("Cookie", "SOCS=CAI").build()).execute().use { response ->
-            response.header("Location")?.let { return resultUrl(it, album) }
-            if (!response.isSuccessful || response.header("Content-Type")?.contains("text/html") != true) return null
-            val source = response.body?.source() ?: return null
-            source.request(3_000_001)
-            if (source.buffer.size > 3_000_000) return null
-            val html = source.buffer.readUtf8()
-            if (html.contains("/sorry/") || html.contains("id=\"captcha")) return null
-            firstLink(html, album)
-        }
+
+    /** Punctuation differs between the two sites, "EDDA: ..." and "Edda - ...". */
+    private fun words(text: String) = text.replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), " ").trim()
+
+    private fun opaqueLink(candidate: Candidate): String? = runCatching {
+        val uri = URI("https://www.google.com").resolve(candidate.href)
+        if (uri.scheme == "https" && uri.host in GOOGLE && uri.path == "/goto" && uri.userInfo == null &&
+            candidate.text.contains("https://rateyourmusic.com")) uri.toString() else null
     }.getOrNull()
+
+    /**
+     * The first result whose heading names the title, or null, which leaves the results on
+     * screen: opening the first one regardless could show another record by the same artist.
+     * An edition in brackets, "(Remastered)", is not part of the name to find.
+     */
+    fun pick(candidates: List<Candidate>, wanted: Wanted): String? {
+        val name = words(wanted.title.replace(BRACKETED, " ")).ifBlank { words(wanted.title) }
+        return candidates.firstNotNullOfOrNull { candidate ->
+            if (!LibrarySearch.matches(name, words(candidate.heading))) null
+            else resultUrl(candidate.href, wanted.album) ?: opaqueLink(candidate)
+        }
+    }
+
+    /** Lists the results as JSON: their link, their heading and all their text. */
+    const val READ_RESULTS = """(function(){return JSON.stringify([...document.querySelectorAll('a[href]')]
+        .map(function(a){var h=a.querySelector('h3,[role=heading]');return h&&{href:a.href.slice(0,4000),heading:h.textContent.slice(0,300),text:a.textContent.slice(0,600)};})
+        .filter(Boolean).slice(0,20));})()"""
 }

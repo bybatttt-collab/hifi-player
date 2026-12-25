@@ -60,6 +60,17 @@ object AlbumRows {
         storedArtistIds.isEmpty() && pageArtistNames.isNotEmpty()
 
     /**
+     * Whether a YouTube album page just fetched names the artists of a stored song that has none,
+     * and so should be written over the album as well. Songs whose artist has no page of their own
+     * were stored that way, and the page adding no song to the album left them so.
+     *
+     * @param storedWithoutArtist the album's stored songs that have no artist
+     * @param pageWithArtist the songs the page names an artist for
+     */
+    fun pageNamesSongArtists(storedWithoutArtist: Collection<String>, pageWithArtist: Collection<String>): Boolean =
+        storedWithoutArtist.any { it in pageWithArtist }
+
+    /**
      * The song count and length a YouTube album page just fetched leaves the stored album with:
      * the page's, unless the page has no songs.
      *

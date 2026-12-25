@@ -13,14 +13,15 @@ object RymBrowserPolicy {
         val uri = URI(raw)
         uri.scheme == "https" && uri.userInfo == null && uri.port in setOf(-1, 443) &&
             (uri.host in setOf("rateyourmusic.com", "www.rateyourmusic.com") ||
-                (uri.host in setOf("www.google.com", "google.com", "www.google.it", "google.it") && uri.path in setOf("/search", "/url")) ||
+                (uri.host in setOf("www.google.com", "google.com", "www.google.it", "google.it") && uri.path in setOf("/search", "/url", "/goto")) ||
                 uri.host == "consent.google.com")
     }.getOrDefault(false)
 }
 
 /** Navigation requests only. Web cookies remain in Android WebView's private cookie store. */
 object RymBrowser {
-    data class Request(val id: Long, val url: String)
+    /** [wanted] is the result to open from the search at [url], null to just show the page. */
+    data class Request(val id: Long, val url: String, val wanted: RymFirstResult.Wanted? = null)
     private val ids = AtomicLong()
     private val current = MutableStateFlow<Request?>(null)
     val request = current.asStateFlow()
@@ -36,9 +37,9 @@ object RymBrowser {
     fun openAlbum(id: String) {
         if (id.matches(Regex("[A-Za-z0-9_-]{1,160}"))) albumEvents.trySend(id)
     }
-    fun open(url: String) {
+    fun open(url: String, wanted: RymFirstResult.Wanted? = null) {
         if (!RymBrowserPolicy.internalUrl(url)) return
-        current.value = Request(ids.incrementAndGet(), url)
+        current.value = Request(ids.incrementAndGet(), url, wanted)
         openEvents.trySend(Unit)
     }
 }

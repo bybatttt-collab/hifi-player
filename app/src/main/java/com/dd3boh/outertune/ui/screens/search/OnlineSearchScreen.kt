@@ -54,7 +54,6 @@ import com.dd3boh.outertune.constants.SwipeToQueueKey
 import com.dd3boh.outertune.extensions.toMediaItem
 import com.dd3boh.outertune.models.toMediaMetadata
 import com.dd3boh.outertune.playback.queues.ListQueue
-import com.dd3boh.outertune.playback.queues.YouTubeQueue
 import com.dd3boh.outertune.ui.component.LazyColumnScrollbar
 import com.dd3boh.outertune.ui.component.SearchBarIconOffsetX
 import com.dd3boh.outertune.ui.component.SwipeToQueueBox
@@ -250,12 +249,9 @@ fun OnlineSearchScreen(
                                     if (item.id == mediaMetadata?.id) {
                                         playerConnection.togglePlayPause()
                                     } else {
-                                        // Same change as the full results screen: a tapped suggestion
-                                        // starts a radio from that song rather than queueing the rest
-                                        // of the suggestion list.
+                                        // As on the full results screen: only the song tapped.
                                         playerConnection.playQueue(
-                                            YouTubeQueue.radio(item.toMediaMetadata()),
-                                            isRadio = true,
+                                            ListQueue.single(item.toMediaMetadata()),
                                             replace = true,
                                             origin = PlayOrigin.SEARCH,
                                         )

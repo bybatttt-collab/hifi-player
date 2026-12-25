@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.derivedStateOf
@@ -301,6 +302,7 @@ class BottomSheetState(
     private val animatable: Animatable<Dp, AnimationVector1D>,
     private val onAnchorChanged: (Int) -> Unit,
     val collapsedBound: Dp,
+    internal val cancelPendingDrag: () -> Unit = {},
 ) : DraggableState by draggableState {
     val dismissedBound: Dp
         get() = animatable.lowerBound!!
@@ -336,6 +338,7 @@ class BottomSheetState(
     }
 
     fun collapse(animationSpec: AnimationSpec<Dp>) {
+        cancelPendingDrag()
         onAnchorChanged(collapsedAnchor)
         coroutineScope.launch {
             animatable.animateTo(collapsedBound, animationSpec)
@@ -343,6 +346,7 @@ class BottomSheetState(
     }
 
     fun expand(animationSpec: AnimationSpec<Dp>) {
+        cancelPendingDrag()
         onAnchorChanged(expandedAnchor)
         coroutineScope.launch {
             animatable.animateTo(animatable.upperBound!!, animationSpec)
@@ -366,6 +370,7 @@ class BottomSheetState(
     }
 
     fun dismiss() {
+        cancelPendingDrag()
         onAnchorChanged(dismissedAnchor)
         coroutineScope.launch {
             animatable.animateTo(animatable.lowerBound!!)
@@ -373,6 +378,7 @@ class BottomSheetState(
     }
 
     fun snapTo(value: Dp) {
+        cancelPendingDrag()
         coroutineScope.launch {
             animatable.snapTo(value)
         }
@@ -387,10 +393,12 @@ class BottomSheetState(
      * rather than leaving a queue of launched snaps to land afterwards.
      */
     suspend fun seekTo(target: Dp) {
+        cancelPendingDrag()
         animatable.snapTo(target.coerceIn(dismissedBound, expandedBound))
     }
 
     fun performFling(velocity: Float, onDismiss: (() -> Unit)?) {
+        cancelPendingDrag()
         if (velocity > 250) {
             expand()
         } else if (velocity < -250) {
@@ -501,7 +509,7 @@ fun rememberBottomSheetState(
         Animatable(0.dp, Dp.VectorConverter)
     }
 
-    return remember(dismissedBound, expandedBound, collapsedBound, coroutineScope) {
+    val state = remember(dismissedBound, expandedBound, collapsedBound, coroutineScope, density) {
         val initialValue = when (previousAnchor) {
             expandedAnchor -> expandedBound
             collapsedAnchor -> collapsedBound
@@ -514,16 +522,25 @@ fun rememberBottomSheetState(
             animatable.animateTo(initialValue, NavigationBarAnimationSpec)
         }
 
+        val dragUpdates = SheetDragUpdates(
+            scope = coroutineScope,
+            read = { animatable.value },
+            bounds = { animatable.lowerBound!!..animatable.upperBound!! },
+            write = { animatable.snapTo(it) },
+        )
         BottomSheetState(
             draggableState = DraggableState { delta ->
-                coroutineScope.launch {
-                    animatable.snapTo(animatable.value - with(density) { delta.toDp() })
-                }
+                dragUpdates.dispatch(with(density) { delta.toDp() })
             },
             onAnchorChanged = { previousAnchor = it },
             coroutineScope = coroutineScope,
             animatable = animatable,
-            collapsedBound = collapsedBound
+            collapsedBound = collapsedBound,
+            cancelPendingDrag = dragUpdates::cancelPending,
         )
     }
+    DisposableEffect(state) {
+        onDispose { state.cancelPendingDrag() }
+    }
+    return state
 }

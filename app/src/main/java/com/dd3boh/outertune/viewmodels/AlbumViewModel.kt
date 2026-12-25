@@ -58,9 +58,14 @@ class AlbumViewModel @Inject constructor(
             YouTube.album(albumId).onSuccess {
                 // Set before the wait below, so the other versions are ready when the songs appear.
                 otherVersions.value = it.otherVersions
-                val mapped = database.albumWithSongs(albumId).first()?.songs.orEmpty().map { song -> song.id }
+                val stored = database.albumWithSongs(albumId).first()?.songs.orEmpty()
+                val mapped = stored.map { song -> song.id }
                 if (AlbumRows.pageAddsSongs(album?.album, mapped, it.songs.map { song -> song.id }) ||
-                    AlbumRows.pageAddsArtist(album?.artists.orEmpty().map { a -> a.id }, it.album.artists.orEmpty().map { a -> a.name })
+                    AlbumRows.pageAddsArtist(album?.artists.orEmpty().map { a -> a.id }, it.album.artists.orEmpty().map { a -> a.name }) ||
+                    AlbumRows.pageNamesSongArtists(
+                        stored.filter { song -> song.artists.isEmpty() }.map { song -> song.id },
+                        it.songs.filter { song -> song.artists.isNotEmpty() }.map { song -> song.id },
+                    )
                 ) {
                     database.transaction {
                         // The row as it is now, not as read before the fetch: update writes the

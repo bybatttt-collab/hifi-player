@@ -64,6 +64,7 @@ import com.dd3boh.outertune.constants.PlayerLiquidGlassKey
 import com.dd3boh.outertune.constants.LivingColours
 import com.dd3boh.outertune.ui.player.HifiPlayerFinish
 import com.dd3boh.outertune.ui.player.HifiPlayerFinishKey
+import com.dd3boh.outertune.ui.player.HifiCrtLinesKey
 import com.dd3boh.outertune.ui.player.LivingField
 import com.dd3boh.outertune.ui.screens.walkthrough.Tour
 import com.dd3boh.outertune.ui.screens.walkthrough.tourTarget
@@ -123,6 +124,7 @@ fun ColumnScope.HifiPlayerBackgroundPreference() {
         HifiPlayerFinishKey, HifiPlayerFinish.CURRENT
     )
     val availableBackgroundStyles = HifiPlayerFinish.entries
+    val (crtLines, onCrtLinesChange) = rememberPreference(HifiCrtLinesKey, defaultValue = false)
     EnumListPreference(
         modifier = Modifier.tourTarget(Tour.SETTING_PLAYER_BACKGROUND),
         title = { Text(stringResource(R.string.player_background_style)) },
@@ -139,7 +141,14 @@ fun ColumnScope.HifiPlayerBackgroundPreference() {
         },
         values = availableBackgroundStyles
     )
-
+    if (playerBackground != HifiPlayerFinish.CURRENT) {
+        SwitchPreference(
+            title = { Text(stringResource(R.string.hifi_crt_lines)) },
+            description = stringResource(R.string.hifi_crt_lines_description),
+            checked = crtLines,
+            onCheckedChange = onCrtLinesChange,
+        )
+    }
 }
 
 @Composable

@@ -134,4 +134,31 @@ class QueueBoardRemoveSongTest {
         assertFalse(unshuffled.removeAtPlayIndex(index = 2, currentPlayIndex = 0))
         assertEquals(2, unshuffled.queue.size)
     }
+
+    @Test
+    fun `a song swiped out and put back is where it was, and the current one stays current`() {
+        for (shuffled in listOf(false, true)) for (current in 0..3) for (index in 0..3) {
+            val songs = listOf("A", "B", "C", "D").mapIndexed { i, id -> song(id).apply { shuffleIndex = if (shuffled) 3 - i else i } }
+            val item = MultiQueueObject(id = 1, title = "Q", queue = songs.toMutableList(), shuffled = shuffled, queuePos = current, index = 0)
+            val order = item.getCurrentQueueShuffled().map { it.id }
+            val gone = item.getCurrentQueueShuffled()[index]
+            val playing = item.getQueuePosShuffled()
+
+            assertTrue(item.removeAtPlayIndex(index, playing))
+            val after = item.queue[item.queuePos].id
+            item.insertAtPlayIndex(index, listOf(gone))
+
+            assertEquals(order, item.getCurrentQueueShuffled().map { it.id })
+            assertEquals(after, item.queue[item.queuePos].id)
+            assertEquals(shuffled, item.shuffled)
+        }
+    }
+
+    @Test
+    fun `the only song of a queue can be put back`() {
+        val item = MultiQueueObject(id = 1, title = "Q", queue = mutableListOf(song("A")), queuePos = 0, index = 0)
+        assertTrue(item.removeAtPlayIndex(0, 0))
+        item.insertAtPlayIndex(0, listOf(song("A")))
+        assertEquals("A", item.getCurrentSong()?.id)
+    }
 }

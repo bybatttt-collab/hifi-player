@@ -1,8 +1,13 @@
 package com.dd3boh.outertune.ui.screens
 
 import com.dd3boh.outertune.ui.component.ScreenBackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,12 +60,14 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -89,6 +96,7 @@ import com.dd3boh.outertune.constants.ThumbnailCornerRadius
 import com.dd3boh.outertune.db.entities.Album
 import com.dd3boh.outertune.models.toMediaMetadata
 import com.dd3boh.outertune.playback.queues.ListQueue
+import com.dd3boh.outertune.ui.component.AlbumBack
 import com.dd3boh.outertune.ui.component.AsyncImageLocal
 import com.dd3boh.outertune.ui.component.AutoResizeText
 import com.dd3boh.outertune.ui.component.FloatingFooter
@@ -115,6 +123,7 @@ import com.dd3boh.outertune.utils.getDownloadState
 import com.dd3boh.outertune.utils.joinByBullet
 import com.dd3boh.outertune.utils.rememberPreference
 import com.dd3boh.outertune.viewmodels.AlbumViewModel
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import androidx.compose.foundation.lazy.LazyListScope
 import com.dd3boh.outertune.db.entities.AlbumWithSongs
@@ -180,6 +189,74 @@ fun AlbumScreen(
         }
     }
 
+    // The cover turned over (AlbumBack). It turns edge on, the sides change there, and it comes round.
+    var showBack by rememberSaveable { mutableStateOf(false) }
+    val turn = remember { Animatable(0f) }
+    val flip: () -> Unit = {
+        scope.launch {
+            // A tap while it is turning is left out.
+            if (!turn.isRunning) {
+                turn.animateTo(90f, tween(160, easing = FastOutLinearInEasing))
+                showBack = !showBack
+                if (showBack) state.scrollToItem(0)
+                turn.snapTo(-90f)
+                turn.animateTo(0f, tween(200, easing = LinearOutSlowInEasing))
+            }
+        }
+    }
+    if (showBack) {
+        ScreenBackHandler(onBack = flip)
+    }
+
+    val playButton: @Composable (AlbumWithSongs, Modifier) -> Unit = { albumWithSongsLocal, modifier ->
+        Button(
+            onClick = {
+                playerConnection.playQueue(
+                    ListQueue(
+                        title = albumWithSongsLocal.album.title,
+                        items = albumWithSongs?.songs?.mapNotNull { it.toMediaMetadata() }?.toList()
+                            ?: emptyList(),
+                        playlistId = albumWithSongsLocal.album.playlistId
+                    ),
+                    origin = PlayOrigin.ALBUM,
+                )
+            },
+            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+            modifier = modifier
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.play),
+                contentDescription = null,
+                modifier = Modifier.size(ButtonDefaults.IconSize)
+            )
+            Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+            Text(
+                text = stringResource(R.string.play)
+            )
+        }
+    }
+
+    val back: @Composable (AlbumWithSongs) -> Unit = { albumWithSongsLocal ->
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(12.dp)
+        ) {
+            AlbumBack(
+                album = albumWithSongsLocal,
+                onFlip = flip,
+                modifier = Modifier.graphicsLayer { rotationY = turn.value; cameraDistance = 12f * density.density }
+            )
+            Spacer(Modifier.height(12.dp))
+            playButton(albumWithSongsLocal, Modifier.fillMaxWidth())
+            Text(
+                text = stringResource(R.string.hifi_back_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 12.dp)
+            )
+        }
+    }
+
     // The cover, the title and the buttons. Upright they are the first row of the list. On a
     // phone on its side that row is all the window shows, and the songs start below its edge, so
     // there it stands beside the list in a half of its own (Landscape.kt).
@@ -201,8 +278,15 @@ fun AlbumScreen(
                         ) else thumbnailUrl,
                         contentDescription = null,
                         modifier = Modifier
+                            .graphicsLayer { rotationY = turn.value; cameraDistance = 12f * density.density }
                             .size(AlbumThumbnailSize)
                             .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                            .clickable(
+                                enabled = !inSelectMode,
+                                onClickLabel = stringResource(R.string.hifi_back_flip),
+                                role = Role.Button,
+                                onClick = flip,
+                            )
                     )
                 } else {
                     // TODO: use painter fallback
@@ -210,8 +294,15 @@ fun AlbumScreen(
                         image = { null },
                         placeholderIcon = Icons.Rounded.Album,
                         modifier = Modifier
+                            .graphicsLayer { rotationY = turn.value; cameraDistance = 12f * density.density }
                             .size(AlbumThumbnailSize)
                             .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                            .clickable(
+                                enabled = !inSelectMode,
+                                onClickLabel = stringResource(R.string.hifi_back_flip),
+                                role = Role.Button,
+                                onClick = flip,
+                            )
                     )
                 }
 
@@ -363,31 +454,7 @@ fun AlbumScreen(
             Spacer(Modifier.height(12.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = {
-                        playerConnection.playQueue(
-                            ListQueue(
-                                title = albumWithSongsLocal.album.title,
-                                items = albumWithSongs?.songs?.mapNotNull { it.toMediaMetadata() }?.toList()
-                                    ?: emptyList(),
-                                playlistId = albumWithSongsLocal.album.playlistId
-                            ),
-                            origin = PlayOrigin.ALBUM,
-                        )
-                    },
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.play),
-                        contentDescription = null,
-                        modifier = Modifier.size(ButtonDefaults.IconSize)
-                    )
-                    Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                    Text(
-                        text = stringResource(R.string.play)
-                    )
-                }
+                playButton(albumWithSongsLocal, Modifier.weight(1f))
 
                 OutlinedButton(
                     onClick = {
@@ -420,7 +487,12 @@ fun AlbumScreen(
 
     val listContent: LazyListScope.() -> Unit = {
         val albumWithSongsLocal = albumWithSongs
-        if (albumWithSongsLocal != null && albumWithSongsLocal.songs.isNotEmpty()) {
+        if (albumWithSongsLocal != null && albumWithSongsLocal.songs.isNotEmpty() && showBack && !twoPanes) {
+            // The back has the songs on it, so it stands alone.
+            item {
+                back(albumWithSongsLocal)
+            }
+        } else if (albumWithSongsLocal != null && albumWithSongsLocal.songs.isNotEmpty()) {
             if (!twoPanes) {
                 item {
                     header(albumWithSongsLocal)
@@ -553,7 +625,7 @@ fun AlbumScreen(
     }
     if (twoPanes) {
         HeaderBesideList(
-            header = { albumWithSongs?.takeIf { it.songs.isNotEmpty() }?.let { header(it) } },
+            header = { albumWithSongs?.takeIf { it.songs.isNotEmpty() }?.let { if (showBack) back(it) else header(it) } },
         ) { half ->
             LazyColumn(
                 state = state,

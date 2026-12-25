@@ -31,6 +31,7 @@ import com.dd3boh.outertune.R
 import com.dd3boh.outertune.constants.AudioNormalizationKey
 import com.dd3boh.outertune.constants.AudioQuality
 import com.dd3boh.outertune.constants.AudioQualityKey
+import com.dd3boh.outertune.constants.AUTO_LOAD_MORE_DEFAULT
 import com.dd3boh.outertune.constants.AutoLoadMoreKey
 import com.dd3boh.outertune.constants.SkipSilenceKey
 import com.dd3boh.outertune.extensions.toEnum
@@ -65,7 +66,7 @@ data class AutoSettings(
 
         /** What is saved, with the player's own answer where nothing was ever chosen. */
         fun of(saved: Preferences) = AutoSettings(
-            more = saved[AutoLoadMoreKey] ?: true,
+            more = saved[AutoLoadMoreKey] ?: AUTO_LOAD_MORE_DEFAULT,
             quality = saved[AudioQualityKey].toEnum(AudioQuality.AUTO),
             level = saved[AudioNormalizationKey] ?: true,
             silence = saved[SkipSilenceKey] ?: false,

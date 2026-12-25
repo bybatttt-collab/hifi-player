@@ -88,6 +88,13 @@ class AlbumRowsTest {
     }
 
     @Test
+    fun `an album whose stored songs have no artist is written when its page names one`() {
+        assertTrue(AlbumRows.pageNamesSongArtists(listOf("a"), listOf("a", "b")))
+        assertFalse(AlbumRows.pageNamesSongArtists(emptyList(), listOf("a", "b")))
+        assertFalse(AlbumRows.pageNamesSongArtists(listOf("a"), listOf("b")))
+    }
+
+    @Test
     fun `a page with songs gives the album its count and length`() {
         assertEquals(3 to 600, AlbumRows.countAfterPage(savedQueen, listOf(200, 150, 250)))
         // An unknown length counts as nothing, as it always did.

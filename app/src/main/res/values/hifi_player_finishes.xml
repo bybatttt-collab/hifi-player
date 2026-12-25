@@ -4,4 +4,13 @@
     <string name="hifi_player_finish_metal">80s · Black metal</string>
     <string name="hifi_player_finish_satin">80s · Satin black</string>
     <string name="hifi_player_finish_silver">80s · Brushed silver</string>
+    <string name="hifi_crt_lines">CRT lines on artwork</string>
+    <string name="hifi_crt_lines_description">Static, marked scanlines. Artwork only.</string>
+    <string name="hifi_queue_remove">Remove</string>
+    <string name="hifi_queue_removed">Song removed from queue</string>
+    <string name="hifi_back_year">Year</string>
+    <string name="hifi_back_songs">Songs</string>
+    <string name="hifi_back_length">Length</string>
+    <string name="hifi_back_hint">Tap to turn the cover over</string>
+    <string name="hifi_back_flip">Turn the cover over</string>
 </resources>

@@ -51,7 +51,6 @@ import com.dd3boh.outertune.db.entities.Playlist
 import com.dd3boh.outertune.db.entities.Song
 import com.dd3boh.outertune.models.toMediaMetadata
 import com.dd3boh.outertune.playback.queues.ListQueue
-import com.dd3boh.outertune.playback.queues.YouTubeQueue
 import com.dd3boh.outertune.ui.component.ChipsRow
 import com.dd3boh.outertune.ui.component.EmptyPlaceholder
 import com.dd3boh.outertune.ui.component.LazyColumnScrollbar
@@ -195,27 +194,12 @@ fun LocalSearchScreen(
                                     // did until 4 Sep, and it is the one behaviour nobody asks
                                     // for: search "3am", tap one, get nineteen unrelated songs
                                     // called "3am" queued after it.
-                                    //
-                                    // Online search continues into a radio. That needs a YouTube
-                                    // id, which a local file does not have, so a song that lives
-                                    // only on the device plays on its own and stops. Anything with
-                                    // a YouTube id gets the same radio as everywhere else.
-                                    val metadata = item.toMediaMetadata()
-                                    if (metadata.isLocal) {
-                                        playerConnection.playQueue(
-                                            ListQueue(
-                                                title = metadata.title,
-                                                items = listOf(metadata),
-                                            ),
-                                            origin = PlayOrigin.SEARCH,
-                                        )
-                                    } else {
-                                        playerConnection.playQueue(
-                                            YouTubeQueue.radio(metadata),
-                                            isRadio = true,
-                                            origin = PlayOrigin.SEARCH,
-                                        )
-                                    }
+                                    // Nor a radio after it, here as in online search.
+                                    playerConnection.playQueue(
+                                        ListQueue.single(item.toMediaMetadata()),
+                                        replace = true,
+                                        origin = PlayOrigin.SEARCH,
+                                    )
                                 },
                                 modifier = Modifier.animateItem()
                             )

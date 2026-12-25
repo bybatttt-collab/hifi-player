@@ -28,7 +28,7 @@ class AutoSettingsTest {
     @Test
     fun `with nothing chosen the car shows what the player does`() {
         assertEquals(
-            AutoSettings(more = true, quality = AudioQuality.AUTO, level = true, silence = false),
+            AutoSettings(more = false, quality = AudioQuality.AUTO, level = true, silence = false),
             AutoSettings.of(emptyPreferences()),
         )
     }
@@ -64,7 +64,7 @@ class AutoSettingsTest {
     fun `the player takes the same answer where nothing was chosen`() {
         // Read from the source, as PlayBookCallSitesTest does: a JVM test cannot run the service.
         val service = File("src/main/java/com/dd3boh/outertune/playback/MusicService.kt").readText()
-        for (line in listOf("it[SkipSilenceKey] ?: false", "it[AutoLoadMoreKey] ?: true", "it[AudioNormalizationKey] ?: true", "enumPreference(this@MusicService, AudioQualityKey, AudioQuality.AUTO)")) {
+        for (line in listOf("it[SkipSilenceKey] ?: false", "it[AutoLoadMoreKey] ?: AUTO_LOAD_MORE_DEFAULT", "it[AudioNormalizationKey] ?: true", "enumPreference(this@MusicService, AudioQualityKey, AudioQuality.AUTO)")) {
             assertTrue("MusicService no longer reads \"$line\"", line in service)
         }
     }

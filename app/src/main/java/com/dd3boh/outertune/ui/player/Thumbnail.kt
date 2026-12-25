@@ -101,6 +101,7 @@ fun Thumbnail(
 ) {
     val finish = LocalHifiPlayerFinish.current
     val inArtworkViewport = LocalHifiArtworkViewportWidth.current != null
+    val crtLines by rememberPreference(HifiCrtLinesKey, defaultValue = false)
     val context = LocalContext.current
     val database = LocalDatabase.current
     val currentView = LocalView.current
@@ -200,6 +201,7 @@ fun Thumbnail(
                             }
                             .hifiArtworkBezel(if (inArtworkViewport) HifiPlayerFinish.CURRENT else finish)
                             .clip(RoundedCornerShape(if (finish == HifiPlayerFinish.CURRENT) ThumbnailCornerRadius * 2 else 6.dp))
+                            .hifiCrtLines(crtLines && finish != HifiPlayerFinish.CURRENT && !inArtworkViewport)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,

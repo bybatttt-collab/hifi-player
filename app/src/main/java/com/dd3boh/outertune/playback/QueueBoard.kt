@@ -400,6 +400,21 @@ class QueueBoard(
     }
 
     /**
+     * Undoes [removeCurrentQueueSong]: puts [song] back at [index] in play order. Only while the
+     * queue [queueId] it was taken from is still the current one.
+     *
+     * Returns the song as the queue now holds it, with a uid of its own, for the player to be given
+     * the same one, and the place it went to. Null when nothing was put back.
+     */
+    fun restoreCurrentQueueSong(queueId: Long, index: Int, song: MediaMetadata): Pair<Int, MediaMetadata>? {
+        val q = getCurrentQueue()?.takeIf { it.id == queueId } ?: return null
+        val place = index.coerceIn(0, q.getSize())
+        q.insertAtPlayIndex(place, listOf(song))
+        saveQueueSongs(q)
+        return q.getCurrentQueueShuffled().getOrNull(place)?.let { place to it }
+    }
+
+    /**
      * The adaptive queue's edits to the current queue in one go: each replaces, takes out or puts in
      * songs at a place in play order, after checking that the board and the player both hold the
      * song the plan was made for (its uid, composeUidWorkaround). The player is edited item by item,

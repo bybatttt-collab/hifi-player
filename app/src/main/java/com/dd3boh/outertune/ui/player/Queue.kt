@@ -78,6 +78,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -85,6 +86,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -101,10 +103,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
@@ -115,6 +119,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -156,6 +162,7 @@ import com.dd3boh.outertune.db.entities.PlaylistSongMap
 import com.dd3boh.outertune.extensions.metadata
 import com.dd3boh.outertune.extensions.move
 import com.dd3boh.outertune.extensions.supportsWideScreen
+import com.dd3boh.outertune.extensions.toMediaItem
 import com.dd3boh.outertune.extensions.toggleRepeatMode
 import com.dd3boh.outertune.models.MediaMetadata
 import com.dd3boh.outertune.models.MultiQueueObject
@@ -173,6 +180,7 @@ import com.dd3boh.outertune.ui.component.items.MediaMetadataListItem
 import com.dd3boh.outertune.ui.dialog.TextFieldDialog
 import com.dd3boh.outertune.ui.menu.PlayerMenu
 import com.dd3boh.outertune.ui.menu.QueueMenu
+import com.dd3boh.outertune.ui.theme.HifiPlayerTextFont
 import com.dd3boh.outertune.utils.QueueToPlaylist
 import com.dd3boh.outertune.utils.makeTimeString
 import com.dd3boh.outertune.utils.rememberEnumPreference
@@ -187,6 +195,7 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -244,6 +253,15 @@ fun QueueSheet(
     backdrop: LayerBackdrop? = null,
     glassIntensity: Float = 1f,
 ) {
+    val finish = LocalHifiPlayerFinish.current
+    val type = MaterialTheme.typography
+    val queueTypography = if (finish == HifiPlayerFinish.CURRENT) type else type.copy(
+        titleLarge = type.titleLarge.copy(fontFamily = HifiPlayerTextFont),
+        titleMedium = type.titleMedium.copy(fontFamily = HifiPlayerTextFont),
+        bodyLarge = type.bodyLarge.copy(fontFamily = HifiPlayerTextFont),
+        bodyMedium = type.bodyMedium.copy(fontFamily = HifiPlayerTextFont),
+        labelLarge = type.labelLarge.copy(fontFamily = HifiPlayerTextFont),
+    )
     Log.v("QueueSheet", "Q-1")
     val haptic = LocalHapticFeedback.current
     BottomSheet(
@@ -253,7 +271,9 @@ fun QueueSheet(
                 modifier = Modifier
                     .background(MaterialTheme.colorScheme.surfaceColorAtElevation(NavigationBarDefaults.Elevation))
                     .fillMaxSize()
-            )
+            ) {
+                if (finish != HifiPlayerFinish.CURRENT) HifiPlayerFaceplate(finish)
+            }
         },
         modifier = modifier,
         collapsedContent = {
@@ -282,6 +302,7 @@ fun QueueSheet(
             }
         },
     ) {
+        MaterialTheme(typography = queueTypography) {
         QueueContent(
             queueState = state,
             onTerminate = onTerminate,
@@ -291,6 +312,7 @@ fun QueueSheet(
             backdrop = backdrop,
             glassIntensity = glassIntensity,
         )
+        }
     }
 }
 
@@ -339,6 +361,8 @@ fun BoxScope.QueueContent(
     backdrop: LayerBackdrop? = null,
     glassIntensity: Float = 1f,
 ) {
+    val finish = LocalHifiPlayerFinish.current
+    val hardware = finish != HifiPlayerFinish.CURRENT
     Log.v("QueueContent", "QC-1")
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -728,6 +752,7 @@ fun BoxScope.QueueContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ResizableIconButton(
+                    modifier = Modifier.hifiQueueAction(finish),
                     icon = if (lockQueue) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
                     onClick = {
                         lockQueue = !lockQueue
@@ -741,7 +766,7 @@ fun BoxScope.QueueContent(
                             mqExpand = false
                             exitDetachHead()
                         },
-                        modifier = Modifier.padding(horizontal = 20.dp)
+                        modifier = Modifier.padding(horizontal = if (hardware) 8.dp else 20.dp).hifiQueueAction(finish)
                     )
                 }
             }
@@ -901,6 +926,7 @@ fun BoxScope.QueueContent(
             // of those branches occupy the same slot and would otherwise hide it.
             if (songsOnly) {
                 ResizableIconButton(
+                    modifier = Modifier.hifiQueueAction(finish),
                     icon = if (lockQueue) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
                     onClick = {
                         lockQueue = !lockQueue
@@ -929,6 +955,7 @@ fun BoxScope.QueueContent(
                 // songsOnly pane that falls back to it (tablet UI forced on in a narrow window)
                 // keeps the button.
                 ResizableIconButton(
+                    modifier = Modifier.hifiQueueAction(finish),
                     icon = Icons.Rounded.Search,
                     onClick = {
                         isSearching = true
@@ -936,6 +963,50 @@ fun BoxScope.QueueContent(
                 )
             }
         }
+    }
+
+    // The song last swiped out, while it can be put back. What the removal says about the song (the
+    // radio's planning, the taste) is told only once it stands, so an undone one leaves no trace.
+    var removedRow by remember { mutableStateOf<RemovedQueueRow?>(null) }
+    val settleRemoval = {
+        removedRow?.song?.let {
+            playerConnection.service.noteRemovedByHand(it)
+            ActivityLog.note(context, database, it.id, SignalKind.REMOVED_FROM_QUEUE)
+        }
+        removedRow = null
+    }
+    val currentSettleRemoval by rememberUpdatedState(settleRemoval)
+    LaunchedEffect(removedRow) {
+        if (removedRow != null) {
+            delay(QUEUE_UNDO_MILLIS)
+            currentSettleRemoval()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { currentSettleRemoval() }
+    }
+    val removeByHand: (Int) -> Unit = { index ->
+        val song = mutableSongs.getOrNull(index)
+        val queueId = qb.getCurrentQueue()?.id
+        if (song != null && queueId != null && qb.removeCurrentQueueSong(index)) {
+            // One undo at a time: the removal before this one stands now.
+            settleRemoval()
+            removedRow = RemovedQueueRow(song, index, queueId)
+            playerConnection.player.removeMediaItem(index)
+            mutableSongs.removeAt(index)
+        }
+    }
+    val undoRemoval = {
+        removedRow?.let { row ->
+            // The list shown follows the player.
+            qb.restoreCurrentQueueSong(row.queueId, row.index, row.song)?.let { (place, song) ->
+                playerConnection.player.addMediaItem(place, song.toMediaItem())
+            }
+        }
+        removedRow = null
+    }
+    val undoBar: @Composable (Modifier) -> Unit = { modifier ->
+        if (removedRow != null) QueueUndoBar(onUndo = undoRemoval, modifier = modifier)
     }
 
     val songList: @Composable ColumnScope.(PaddingValues) -> Unit = { contentPadding ->
@@ -985,8 +1056,9 @@ fun BoxScope.QueueContent(
                     key = QueueRows.key(window)
                 ) {
                     val dismissState = rememberSwipeToDismissBoxState(
+                        // Not the whole width any more: a swipe made by mistake can be undone.
                         positionalThreshold = { totalDistance ->
-                            totalDistance
+                            totalDistance * 0.4f
                         },
                         confirmValueChange = { dismissValue ->
                             // Read once, so the removal and the log below agree on the row.
@@ -997,33 +1069,12 @@ fun BoxScope.QueueContent(
                             if (dismissValue != SwipeToDismissBoxValue.Settled && mutableSongs.getOrNull(swipedIndex) != window) {
                                 return@rememberSwipeToDismissBoxState false
                             }
-                            when (dismissValue) {
-                                SwipeToDismissBoxValue.StartToEnd -> {
-                                    if (qb.removeCurrentQueueSong(swipedIndex)) {
-                                        mutableSongs.getOrNull(swipedIndex)?.let { playerConnection.service.noteRemovedByHand(it) }
-                                        mutableSongs.getOrNull(swipedIndex)?.id?.let { ActivityLog.note(context, database, it, SignalKind.REMOVED_FROM_QUEUE) }
-                                        playerConnection.player.removeMediaItem(swipedIndex)
-                                        mutableSongs.removeAt(swipedIndex)
-                                    }
-                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    return@rememberSwipeToDismissBoxState true
-                                }
-
-                                SwipeToDismissBoxValue.EndToStart -> {
-                                    if (qb.removeCurrentQueueSong(swipedIndex)) {
-                                        mutableSongs.getOrNull(swipedIndex)?.let { playerConnection.service.noteRemovedByHand(it) }
-                                        mutableSongs.getOrNull(swipedIndex)?.id?.let { ActivityLog.note(context, database, it, SignalKind.REMOVED_FROM_QUEUE) }
-                                        playerConnection.player.removeMediaItem(swipedIndex)
-                                        mutableSongs.removeAt(swipedIndex)
-                                    }
-                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    return@rememberSwipeToDismissBoxState true
-                                }
-
-                                SwipeToDismissBoxValue.Settled -> {
-                                    return@rememberSwipeToDismissBoxState false
-                                }
+                            if (dismissValue == SwipeToDismissBoxValue.Settled) {
+                                return@rememberSwipeToDismissBoxState false
                             }
+                            removeByHand(swipedIndex)
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            return@rememberSwipeToDismissBoxState true
                         }
                     )
 
@@ -1123,7 +1174,7 @@ fun BoxScope.QueueContent(
                     if (!lockQueue && !inSelectMode && !detachedHead) {
                         SwipeToDismissBox(
                             state = dismissState,
-                            backgroundContent = {},
+                            backgroundContent = { QueueRemoveBackground(dismissState) },
                             content = { content() }
                         )
                     } else {
@@ -1248,7 +1299,7 @@ fun BoxScope.QueueContent(
         Log.v("QueueContent", "QC-nav")
 
         val barInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)
-        val barShape = RoundedCornerShape(28.dp)
+        val barShape = RoundedCornerShape(if (hardware) 2.dp else 28.dp)
         // The list runs on under the pane, and it is glass over that, as the dock is over a page.
         val paneBackdrop = if (listUnderBar) listBackdrop else backdrop
         val barTint = when {
@@ -1271,7 +1322,7 @@ fun BoxScope.QueueContent(
                             .fillMaxWidth()
                     } else {
                         Modifier
-                            .background(MaterialTheme.colorScheme.secondaryContainer)
+                            .background(if (hardware) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.secondaryContainer)
                             .fillMaxWidth()
                             .windowInsetsPadding(barInsets)
                     }
@@ -1311,7 +1362,7 @@ fun BoxScope.QueueContent(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .border(1.dp, MaterialTheme.colorScheme.secondary, RoundedCornerShape(12.dp))
+                            .border(1.dp, MaterialTheme.colorScheme.secondary, RoundedCornerShape(if (hardware) 1.5.dp else 12.dp))
                             .padding(2.dp)
                             .weight(1f)
                             .clickable(enabled = !landscape && !queueWindows.isEmpty()) {
@@ -1349,6 +1400,7 @@ fun BoxScope.QueueContent(
                             modifier = Modifier
                                 .padding(vertical = 6.dp, horizontal = 4.dp)
                                 .semantics { contentDescription = saveQueueDescription }
+                                .hifiQueueAction(finish)
                         )
                         ResizableIconButton(
                             icon = if (mqExpand) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
@@ -1360,7 +1412,7 @@ fun BoxScope.QueueContent(
                                 }
                                 haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                             },
-                            modifier = Modifier.padding(vertical = 6.dp)
+                            modifier = Modifier.padding(vertical = 6.dp).hifiQueueAction(finish)
                         )
                     }
 
@@ -1408,12 +1460,13 @@ fun BoxScope.QueueContent(
                             .fillMaxWidth()
                             .padding(horizontal = PlayerHorizontalPadding)
                     ) {
-                        Box(modifier = Modifier.weight(1f)) {
+                        Box(modifier = Modifier.weight(1f).hifiTransportWell(finish)) {
                             ResizableIconButton(
                                 if (shuffleModeEnabled) R.drawable.shuffle_on else R.drawable.shuffle_off,
                                 modifier = Modifier
-                                    .size(32.dp)
-                                    .padding(4.dp)
+                                    .size(if (hardware) 48.dp else 32.dp)
+                                    .padding(if (hardware) 10.dp else 0.dp)
+                                    .padding(if (hardware) 0.dp else 4.dp)
                                     .align(Alignment.Center)
                                     .named(shuffleName(shuffleModeEnabled)),
                                 color = iconButtonColor,
@@ -1425,11 +1478,12 @@ fun BoxScope.QueueContent(
                             )
                         }
 
-                        Box(modifier = Modifier.weight(1f)) {
+                        Box(modifier = Modifier.weight(1f).hifiTransportWell(finish)) {
                             ResizableIconButton(
                                 icon = Icons.Rounded.SkipPrevious,
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(if (hardware) 48.dp else 32.dp)
+                                    .padding(if (hardware) 10.dp else 0.dp)
                                     .align(Alignment.Center)
                                     .named(stringResource(R.string.widget_previous)),
                                 color = iconButtonColor,
@@ -1444,11 +1498,12 @@ fun BoxScope.QueueContent(
                         }
 
                         if (seekIncrement != SeekIncrement.OFF) {
-                            Box(modifier = Modifier.weight(1f)) {
+                            Box(modifier = Modifier.weight(1f).hifiTransportWell(finish)) {
                                 ResizableIconButton(
                                     icon = Icons.Rounded.FastRewind,
                                     modifier = Modifier
-                                        .size(32.dp)
+                                        .size(if (hardware) 48.dp else 32.dp)
+                                    .padding(if (hardware) 10.dp else 0.dp)
                                         .align(Alignment.Center)
                                         .named(seekBackName()),
                                     enabled = !detachedHead,
@@ -1461,14 +1516,15 @@ fun BoxScope.QueueContent(
 
                         Spacer(Modifier.width(8.dp))
 
-                        Box(modifier = Modifier.weight(1f)) {
+                        Box(modifier = Modifier.weight(1f).hifiTransportWell(finish, accented = hardware)) {
                             ResizableIconButton(
                                 icon = if (playbackState == STATE_ENDED) Icons.Rounded.Replay else if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(if (hardware) 48.dp else 36.dp)
+                                    .padding(if (hardware) 9.dp else 0.dp)
                                     .align(Alignment.Center)
                                     .named(playPauseName(isPlaying && playbackState != STATE_ENDED)),
-                                color = iconButtonColor,
+                                color = if (hardware) MaterialTheme.colorScheme.onPrimary else iconButtonColor,
                                 enabled = !detachedHead,
                                 onClick = {
                                     if (playbackState == STATE_ENDED) {
@@ -1486,11 +1542,12 @@ fun BoxScope.QueueContent(
                         Spacer(Modifier.width(8.dp))
 
                         if (seekIncrement != SeekIncrement.OFF) {
-                            Box(modifier = Modifier.weight(1f)) {
+                            Box(modifier = Modifier.weight(1f).hifiTransportWell(finish)) {
                                 ResizableIconButton(
                                     icon = Icons.Rounded.FastForward,
                                     modifier = Modifier
-                                        .size(32.dp)
+                                        .size(if (hardware) 48.dp else 32.dp)
+                                    .padding(if (hardware) 10.dp else 0.dp)
                                         .align(Alignment.Center)
                                         .named(seekForwardName()),
                                     enabled = !detachedHead,
@@ -1501,11 +1558,12 @@ fun BoxScope.QueueContent(
                             }
                         }
 
-                        Box(modifier = Modifier.weight(1f)) {
+                        Box(modifier = Modifier.weight(1f).hifiTransportWell(finish)) {
                             ResizableIconButton(
                                 icon = Icons.Rounded.SkipNext,
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(if (hardware) 48.dp else 32.dp)
+                                    .padding(if (hardware) 10.dp else 0.dp)
                                     .align(Alignment.Center)
                                     .named(stringResource(R.string.widget_next)),
                                 color = iconButtonColor,
@@ -1517,7 +1575,7 @@ fun BoxScope.QueueContent(
                             )
                         }
 
-                        Box(modifier = Modifier.weight(1f)) {
+                        Box(modifier = Modifier.weight(1f).hifiTransportWell(finish)) {
                             ResizableIconButton(
                                 icon = when (repeatMode) {
                                     REPEAT_MODE_OFF -> R.drawable.repeat_off
@@ -1526,8 +1584,9 @@ fun BoxScope.QueueContent(
                                     else -> throw IllegalStateException()
                                 },
                                 modifier = Modifier
-                                    .size(32.dp)
-                                    .padding(4.dp)
+                                    .size(if (hardware) 48.dp else 32.dp)
+                                    .padding(if (hardware) 10.dp else 0.dp)
+                                    .padding(if (hardware) 0.dp else 4.dp)
                                     .align(Alignment.Center)
                                     .named(repeatName(repeatMode)),
                                 color = iconButtonColor,
@@ -1555,7 +1614,10 @@ fun BoxScope.QueueContent(
                 modifier = if (songsOnly) Modifier.fillMaxWidth() else Modifier.fillMaxWidth(0.5f)
             ) {
                 songHeader(Modifier.windowInsetsPadding(InsetsSafeSTE))
-                songList(InsetsSafeS.asPaddingValues())
+                Column(Modifier.weight(1f, false)) {
+                    songList(InsetsSafeS.asPaddingValues())
+                }
+                undoBar(Modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom)))
             }
 
             if (!songsOnly) {
@@ -1714,8 +1776,13 @@ fun BoxScope.QueueContent(
             }
 
             // nav bar
-            if (!isSearching && !listUnderBar) {
-                bottomNav()
+            if (isSearching) {
+                undoBar(Modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom)))
+            } else if (!listUnderBar) {
+                Column {
+                    undoBar(Modifier)
+                    bottomNav()
+                }
             }
         }
         if (!isSearching && listUnderBar) {
@@ -1725,9 +1792,80 @@ fun BoxScope.QueueContent(
                     .align(Alignment.BottomCenter)
                     .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
             ) {
+                undoBar(Modifier)
                 bottomNav()
             }
         }
+    }
+}
+
+/** A song swiped out of the queue [queueId], and the place in play order it had there. */
+private class RemovedQueueRow(val song: MediaMetadata, val index: Int, val queueId: Long)
+
+/** How long a song swiped out can be put back. */
+private const val QUEUE_UNDO_MILLIS = 6000L
+
+private val QueueRemoveRed = Color(0xFF7A2D28)
+
+/**
+ * What a swipe uncovers: red, with what letting go does. Drawn only where the row has moved away,
+ * since the row itself has no fill of its own to hide it.
+ */
+@Composable
+private fun QueueRemoveBackground(state: SwipeToDismissBoxState) {
+    val fromStart = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp, if (fromStart) Alignment.Start else Alignment.End),
+        modifier = Modifier
+            .fillMaxSize()
+            .drawWithContent {
+                // No offset before the row is first measured.
+                val moved = runCatching { state.requireOffset() }.getOrDefault(0f)
+                if (moved != 0f) {
+                    clipRect(
+                        left = if (moved > 0f) 0f else size.width + moved,
+                        right = if (moved > 0f) moved else size.width,
+                    ) {
+                        drawRect(QueueRemoveRed)
+                        this@drawWithContent.drawContent()
+                    }
+                }
+            }
+            .padding(horizontal = 16.dp)
+            // Always composed behind the row, and not for a screen reader to find there.
+            .clearAndSetSemantics {}
+    ) {
+        Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.White)
+        Text(stringResource(R.string.hifi_queue_remove), color = Color.White, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** Says a song was taken out of the queue, and puts it back. */
+@Composable
+private fun QueueUndoBar(onUndo: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(1.5.dp))
+            .padding(start = 16.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.hifi_queue_removed),
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = stringResource(R.string.undo).uppercase(),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+                .clickable(role = Role.Button, onClick = onUndo)
+                .padding(16.dp)
+        )
     }
 }
 
